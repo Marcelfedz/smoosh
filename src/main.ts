@@ -17,6 +17,7 @@ const HINTS: Record<string, string> = {
   tunnel: 'Bop fits through low gaps. The others do not', mushroom: 'Land on a mushroom to fly', noodle: 'You can be Noodle now. Press <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> to change shape',
   glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Swing, then <kbd>Space</kbd> to let go', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
   thud: 'Thud is heavy. Run into cracked clay to smash it', pound: 'In the air, <kbd>S</kbd> slams down and breaks cracked floors', heavy: 'Only Thud is heavy enough for the purple button',
+  later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
 
@@ -101,7 +102,7 @@ function hudFrame() {
   put('hp', p.hp, () => ui.querySelectorAll('.hp i').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => ($('#ey').innerHTML = eyes(st.eyes))); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
   put('who', p.hero * 10 + st.heroes, () => ui.querySelectorAll<HTMLElement>('.who button').forEach((b, i) => { b.hidden = !(st.heroes & (1 << i)); b.classList.toggle('on', i === p.hero); }));
   let h = ''; for (const d of L.ents) if (d.k === 'hint' && Math.abs(d.x - p.x) < 4.2 && Math.abs(d.y - p.y) < 5) h = d.text!;
-  put('hint', h, () => { const e = ui.querySelector<HTMLElement>('.hint')!; if (h) e.innerHTML = HINTS[h]; e.style.opacity = h ? '1' : '0'; });
+  put('hint', h, () => { const e = ui.querySelector<HTMLElement>('.hint')!; if (h) e.innerHTML = HINTS[h === 'later' && st.heroes & 4 ? 'thud' : h]; e.style.opacity = h ? '1' : '0'; });
   const bi = L.ents.findIndex((d) => ['gulpo', 'toaster', 'pin'].includes(d.k)), bs = bi >= 0 ? st.e[bi * N + S] : 0, bh = bs > 0 && bs !== 5 ? st.e[bi * N + HP] : -1;
   put('boss', bh, () => { const e = ui.querySelector<HTMLElement>('.boss')!; e.hidden = bh < 0; if (bh >= 0) { const m = L.ents[bi].k === 'pin' ? 5 : 3; e.innerHTML = `<span class="d">${L.name}</span><div>${Array.from({ length: m }, (_, i) => `<i class="${i < bh ? '' : 'off'}"></i>`).join('')}</div>`; } snd.tension(bh >= 0); });
 }

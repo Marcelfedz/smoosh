@@ -31,7 +31,7 @@ export const HEROES = [
 export interface Player {
   x: number; y: number; vx: number; vy: number; hero: number; face: number; on: number; // on: -2 air, -1 static, >=0 entity
   coy: number; buf: number; dj: number; glide: number; pound: number; swing: number; ang: number; angv: number; cd: number;
-  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number;
+  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; // fly: thrown by a mushroom, full height whatever the button does
 }
 export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array; gates: number; heroes: number; beads: number; eyes: number; falls: number; done: number }
 
@@ -85,7 +85,7 @@ export class Sim {
     const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
     return {
       t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
-      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0 },
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0 },
     };
   }
   clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
@@ -174,8 +174,8 @@ export class Sim {
       if (p.pound === 2 && p.vy <= 0) { p.pound = 1; this.emit('windup', p.x, p.y, 0); }
 
       // Gravity: floaty while the button is held, heavy once it is let go.
-      const rising = p.vy > 0;
-      p.vy -= (p.pound === 1 ? 130 : rising ? (inp.jump || p.pound === 2 || p.lock > 0 ? 42 : 84) : 52) * DT;
+      const rising = p.vy > 0; if (!rising) p.fly = 0;
+      p.vy -= (p.pound === 1 ? 130 : rising ? (inp.jump || p.fly || p.pound === 2 || p.lock > 0 ? 42 : 84) : 52) * DT;
       p.vy = Math.max(p.vy, p.pound === 1 ? -28 : -21);
       const g0 = p.glide;
       p.glide = p.hero === 1 && !ground && inp.jump && p.vy < 0.5 ? 1 : 0;
@@ -198,7 +198,7 @@ export class Sim {
         const hx = p.x, hy = p.y + H.h;
         for (const i of this.active) {
           const d = L.ents[i];
-          if (d.k === 'peg' && Math.hypot(hx - d.x, hy - d.y) < 1.75) {
+          if (d.k === 'peg' && Math.hypot(hx - d.x, hy - d.y) < 2.1) {
             p.swing = i; p.ang = clamp(Math.atan2(hx - d.x, d.y - hy), -1.2, 1.2); p.angv = clamp((p.vx * Math.cos(p.ang) + p.vy * Math.sin(p.ang)) / 1.9, -4.5, 4.5); p.glide = 0;
             this.emit('grab', d.x, d.y, 0); break;
           }
@@ -235,7 +235,8 @@ export class Sim {
     if (Math.abs(p.ang) > 1.35) { p.ang = Math.sign(p.ang) * 1.35; p.angv = 0; }
     p.x = d.x + R * Math.sin(p.ang); p.y = d.y - R * Math.cos(p.ang) - H.h;
     p.vx = p.angv * R * Math.cos(p.ang); p.vy = p.angv * R * Math.sin(p.ang); p.on = -2; p.coy = 0;
-    if (jumpEdge) { p.vx = clamp(p.vx * 1.25, -11, 11); p.vy = Math.max(p.vy, 0) * 0.5 + 12.5; p.swing = -1; p.cd = 0.45; p.buf = 0; this.emit('jump', p.x, p.y, 1); }
+    if (jumpEdge) { // Letting go always throws you the way you are pushing; good timing only adds to it.
+      const v = p.vx * 1.25; p.vx = clamp(inp.x ? Math.sign(inp.x) * Math.max(7.5, v * Math.sign(inp.x)) : v, -11, 11); p.vy = Math.max(p.vy, 0) * 0.5 + 13; p.swing = -1; p.cd = 0.45; p.buf = 0; this.emit('jump', p.x, p.y, 1); }
     else if (inp.down) { p.swing = -1; p.cd = 0.45; }
   }
 
@@ -343,7 +344,7 @@ export class Sim {
     const p = s.p, L = this.L, out = p.hp <= 0;
     if (out) p.hp = 3;
     if (p.cp >= 0) { p.x = L.ents[p.cp].x; p.y = L.ents[p.cp].y + 0.02; } else [p.x, p.y] = L.start;
-    p.vx = p.vy = 0; p.on = -2; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
+    p.vx = p.vy = 0; p.on = -2; p.fly = 0; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
     L.ents.forEach((d, i) => {
       if (d.k === 'chaser' || d.k === 'fork' || d.k === 'faller' || d.k === 'toast' || d.k === 'wave') this.resetEnt(s.e, i, d);
       if (out && (d.k === 'gulpo' || d.k === 'pin' || d.k === 'toaster') && s.e[i * N + S] !== 5) this.resetEnt(s.e, i, d);
@@ -393,7 +394,7 @@ export class Sim {
         case 'bounce':
           e[o + T] = Math.max(0, e[o + T] - DT);
           if (p.vy <= 0 && p.swing < 0 && Math.abs(p.x - d.x) < (d.w ?? 1.6) / 2 + 0.2 && p.y <= d.y + 0.75 && p.y > d.y - 0.1 && (p.on === -2 || p.y > d.y + 0.3 || p.on === -1)) {
-            p.vy = d.v ?? 21; p.y = d.y + 0.75; p.on = -2; p.coy = 0; p.dj = 1; p.pound = 0; e[o + T] = 0.35; this.emit('bounce', d.x, d.y + 0.7, 0);
+            p.vy = d.v ?? 21; p.fly = 1; p.y = d.y + 0.75; p.on = -2; p.coy = 0; p.dj = 1; p.pound = 0; e[o + T] = 0.35; this.emit('bounce', d.x, d.y + 0.7, 0);
           }
           break;
         case 'spikes': if (this.touch(p, d.x + (d.w ?? 1) / 2, d.y, (d.w ?? 1) / 2 - 0.2, 0.5)) this.hurt(s, d.x + (d.w ?? 1) / 2 + p.vx); break;
