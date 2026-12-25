@@ -81,7 +81,7 @@ function long(): Level {
   g = b.gap(12, -1); b.beads(g.x, g.y + 3, 9, 1.5, 0.8); b.hint(o.e - 2, o.y, 'glide');
   o = b.g(12, 0, 0.5, 0); b.check(o, 2); b.add('buzz', o.x + 8, o.y + 2.2); b.hint(o.e - 3, b.y, 'swing');
   g = b.gap(9, 0); b.add('peg', g.x + 4, g.y + 4.4); b.beads(g.x + 2.2, g.y + 2, 4, 1.2, -0.6);
-  o = b.g(9); b.add('slug', o.x + 5, o.y); b.box(o.x + 4, o.y + 3.4, 4, 0.8); b.beads(o.x + 4.5, o.y + 5, 4); b.eye(o.x + 6, o.y + 7.2, 0);
+  o = b.g(9); b.add('slug', o.x + 5, o.y); b.box(o.x + 2.4, o.y + 3.4, 4, 0.8); b.beads(o.x + 2.9, o.y + 5, 4); b.eye(o.x + 4.4, o.y + 7.2, 0);
   g = b.gap(17, 1); b.add('peg', g.x + 4, g.y + 4.6).add('peg', g.x + 9, g.y + 5.2).add('peg', g.x + 14, g.y + 5.8); b.beads(g.x + 5.3, g.y + 4.8, 3, 1, 0.5); b.beads(g.x + 10.3, g.y + 5.4, 3, 1, 0.5);
   o = b.g(8, 0, 0.3, 0); b.check(o, 2);
   // Back to Bop: a tunnel through the hill.

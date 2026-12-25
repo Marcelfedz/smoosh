@@ -27,6 +27,7 @@ for (const l of args.levels ? String(args.levels).split(',').map(Number) : LEVEL
           } else if (p.swing >= 0) { if (grab < 0) grab = f; if ((f - grab) / 60 > wait) { jump = true; j = f; } } else {
             grab = -1; if (j >= 0) jump = h ? t < hold || (hold > 1) : t < Math.min(hold, wait - 0.04) || (t >= wait && t < wait + 0.4);
           }
+          if (p.x > b.x0 + 1.2 && p.on === -2) { x = 0; jump = false; } // over solid ground: people let go and land
           sim.step(s, { x, jump, down: false, pick: -1 });
           if (s.falls || p.hp < 2) break;
           if (p.on !== -2 && p.x > b.x0 && p.y > b.ys[0] - 0.6) { ok++; break; }

@@ -15,7 +15,7 @@ const COLORS = ['var(--orange)', 'var(--green)', 'var(--violet)'], NAMES = ['Bop
 const HINTS: Record<string, string> = {
   move: '<kbd>A</kbd> <kbd>D</kbd> or the arrows to run', jump: '<kbd>Space</kbd> to jump. Hold it to jump higher', double: 'Bop can jump twice: press <kbd>Space</kbd> again in the air',
   tunnel: 'Bop fits through low gaps. The others do not', mushroom: 'Land on a mushroom to fly', noodle: 'You can be Noodle now. Press <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> to change shape',
-  glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Swing, then <kbd>Space</kbd> to let go', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
+  glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Press <kbd>Space</kbd> again to fly off', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
   thud: 'Thud is heavy. Run into cracked clay to smash it', pound: 'In the air, <kbd>S</kbd> slams down and breaks cracked floors', heavy: 'Only Thud is heavy enough for the purple button',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
@@ -149,5 +149,5 @@ requestAnimationFrame((t) => { clock = t; frame(t); });
 // For scripts/play.mjs: load a level, replay a route the solver found, jump to a moment.
 Object.assign(window, { __smoosh: {
   start: (i: number, r?: number[][]) => { route = r ?? null; rk = rf = 0; start(i); }, state: () => ({ mode, level, t: st.t, x: st.p.x, y: st.p.y, hero: st.p.hero, hp: st.p.hp, eyes: st.eyes, beads: st.beads, falls: st.falls, done: st.done, quality, info: { ...renderer.info.render } }),
-  manual: (m: boolean) => (manual = m), run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), maps, hats, save,
+  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), maps, hats, save,
 } });
