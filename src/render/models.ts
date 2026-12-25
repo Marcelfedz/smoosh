@@ -1,0 +1,201 @@
+/** Every figure in the game. Models face +z (the camera); the view turns them towards where they are going. */
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { clay, sculpt, tint, rng, type Prim } from './clay.ts';
+
+const INK = 0x2a1a24, WHITE = 0xfff6e6;
+let live: THREE.MeshStandardMaterial, shiny: THREE.MeshStandardMaterial;
+const mats = () => { live ??= clay({ vertexColors: true, alive: true, scale: 0.5, bump: 0.6 }); shiny ??= clay({ vertexColors: true, alive: false, scale: 0.5, bump: 0.12, rough: 0.12 }); return { live, shiny }; };
+export function mesh(g: THREE.BufferGeometry, mat = mats().live) { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
+const memo = new Map<string, THREE.BufferGeometry>();
+const once = (k: string, f: () => THREE.BufferGeometry) => { let g = memo.get(k); if (!g) memo.set(k, (g = f())); return g; };
+
+export class Eye extends THREE.Group {
+  pupil: THREE.Mesh; r: number;
+  constructor(r: number, lid?: number) {
+    super(); this.r = r;
+    this.add(mesh(once(`ball${r}`, () => tint(new THREE.SphereGeometry(r, 18, 14), WHITE)), mats().shiny));
+    this.pupil = mesh(once(`pupil${r}`, () => { const g = new THREE.SphereGeometry(r * 0.56, 14, 10); g.scale(1, 1, 0.45); return tint(g, INK); }), mats().shiny); this.pupil.position.z = r * 0.82; this.add(this.pupil);
+    if (lid !== undefined) { const l = mesh(once(`lid${r}${lid}`, () => { const g = new THREE.SphereGeometry(r * 1.1, 16, 8, 0, 6.3, 0, 1.25); return tint(g, lid); })); l.rotation.x = -0.5; this.add(l); }
+  }
+  look(x: number, y: number) { const l = Math.hypot(x, y); if (l > 1) { x /= l; y /= l; } this.pupil.position.set(x * this.r * 0.5, y * this.r * 0.5, this.r * (0.86 - 0.16 * Math.min(1, l))); }
+}
+
+/** A smile cut from its own bits of clay, so its edges stay crisp. */
+function grin(to: THREE.Object3D, w: number, y: number, z: number, teeth = false) {
+  const m = mesh(once(`grin${w}${teeth}`, () => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.quadraticCurveTo(0, -w * 0.3, w, 0); s.quadraticCurveTo(w * 0.75, -w * 1.15, 0, -w * 1.2); s.quadraticCurveTo(-w * 0.75, -w * 1.15, -w, 0); const o = [tint(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 8 }), INK), tint(new THREE.SphereGeometry(w * 0.45, 12, 8).scale(1.1, 0.55, 0.3).translate(0, -w * 0.85, 0.03), 0xff5a6a)]; if (teeth) for (const q of [-0.5, 0.5]) o.push(tint(new THREE.SphereGeometry(w * 0.22, 10, 8).scale(1, 1.3, 0.5).translate(q * w, -w * 0.28, 0.035), WHITE)); return mergeGeometries(o)!; }));
+  m.position.set(0, y, z + 0.03); m.rotation.x = -0.12; to.add(m);
+}
+export interface Rig { root: THREE.Group; body: THREE.Group; eyes: Eye[]; feet: THREE.Mesh[]; hands: THREE.Mesh[]; hat: THREE.Group; height: number; arm?: THREE.Mesh[] }
+
+export function hero(h: number): Rig {
+  const root = new THREE.Group(), body = new THREE.Group(), hat = new THREE.Group(); root.add(body);
+  const eyes: Eye[] = [], feet: THREE.Mesh[] = [], hands: THREE.Mesh[] = [];
+  const foot = (c: number, s: number, x: number) => { const m = mesh(once(`foot${c}`, () => sculpt([{ t: 'e', p: [0, 0.09, 0.06], r: [0.15, 0.11, 0.22], c }, { t: 'e', p: [0, 0.03, 0.06], r: [0.16, 0.05, 0.24], c: WHITE, k: 0.02 }], 0.03))); m.scale.setScalar(s); m.position.x = x; root.add(m); feet.push(m); };
+  const hand = (c: number, s: number, x: number, y: number) => { const m = mesh(once(`hand${c}`, () => sculpt([{ t: 'e', p: [0, 0, 0], r: [0.12, 0.13, 0.1], c }, { t: 'e', p: [0.09, 0.05, 0.04], r: 0.05, c, k: 0.05 }], 0.026))); m.scale.set(x < 0 ? -s : s, s, s); m.position.set(x, y, 0.1); body.add(m); hands.push(m); };
+  const eye = (r: number, x: number, y: number, z: number, lid?: number) => { const e = new Eye(r, lid); e.position.set(x, y, z); body.add(e); eyes.push(e); };
+  if (h === 0) {
+    const O = 0xff7a1f, P = 0xffc27a;
+    body.add(mesh(once('bop', () => sculpt([
+      { t: 'e', p: [0, 0.47, 0], r: [0.44, 0.41, 0.4], c: O }, { t: 'e', p: [0, 0.36, 0.2], r: [0.29, 0.26, 0.22], c: P, k: 0.05 },
+      { t: 'c', a: [0, 0.84, 0], b: [-0.05, 1.02, -0.02], r: 0.07, r2: 0.035, c: O, k: 0.07 }, { t: 'c', a: [0.08, 0.83, 0], b: [0.15, 0.96, -0.02], r: 0.055, r2: 0.03, c: O, k: 0.06 }, { t: 'c', a: [-0.09, 0.82, 0], b: [-0.2, 0.93, -0.02], r: 0.055, r2: 0.03, c: O, k: 0.06 },
+      { t: 'e', p: [-0.29, 0.45, 0.29], r: [0.07, 0.05, 0.05], c: 0xff5a6a, k: 0.03 }, { t: 'e', p: [0.29, 0.45, 0.29], r: [0.07, 0.05, 0.05], c: 0xff5a6a, k: 0.03 },
+          ], 0.034)))); grin(body, 0.15, 0.44, 0.415);
+    eye(0.155, -0.15, 0.62, 0.3, O); eye(0.155, 0.15, 0.62, 0.3, O); foot(0x1fb5a8, 1, -0.19); foot(0x1fb5a8, 1, 0.19); hand(O, 0.85, -0.5, 0.42); hand(O, 0.85, 0.5, 0.42); hat.position.set(0, 0.84, 0);
+  } else if (h === 1) {
+    const G = 0x59c43b, L = 0xb9ec7a, S = 0xff4f8b;
+    body.add(mesh(once('noodle', () => sculpt([
+      { t: 'c', a: [0, 0.32, 0], b: [0, 1.16, 0], r: 0.3, r2: 0.27, c: G }, { t: 'e', p: [0, 0.42, 0.15], r: [0.2, 0.3, 0.18], c: L, k: 0.05 },
+      { t: 'c', a: [-0.12, 1.3, 0], b: [-0.14, 1.44, 0.05], r: 0.08, c: G, k: 0.08 }, { t: 'c', a: [0.12, 1.3, 0], b: [0.14, 1.44, 0.05], r: 0.08, c: G, k: 0.08 },
+      { t: 'e', p: [0, 0.86, 0.01], r: [0.33, 0.08, 0.33], c: S, k: 0.02 }, { t: 'c', a: [0.16, 0.82, 0.26], b: [0.24, 0.55, 0.32], r: 0.075, r2: 0.09, c: S, k: 0.04 },
+          ], 0.036)))); grin(body, 0.11, 1.12, 0.285);
+    eye(0.15, -0.15, 1.42, 0.12, G); eye(0.15, 0.15, 1.42, 0.12, G); foot(0xffc531, 0.9, -0.15); foot(0xffc531, 0.9, 0.15); hand(G, 0.8, -0.42, 0.62); hand(G, 0.8, 0.42, 0.62); hat.position.set(0, 1.44, -0.02);
+  } else {
+    const V = 0x7a4fd0, D = 0xa98af0, Y = 0xffc531;
+    body.add(mesh(once('thud', () => sculpt([
+      { t: 'b', p: [0, 0.58, 0], s: [0.58, 0.48, 0.44], r: 0.26, c: V }, { t: 'e', p: [0, 0.42, 0.3], r: [0.38, 0.26, 0.2], c: D, k: 0.06 },
+      { t: 'c', a: [-0.42, 0.98, 0], b: [-0.58, 1.2, 0], r: 0.11, r2: 0.045, c: Y, k: 0.03 }, { t: 'c', a: [0.42, 0.98, 0], b: [0.58, 1.2, 0], r: 0.11, r2: 0.045, c: Y, k: 0.03 },
+      { t: 'c', a: [-0.32, 0.92, 0.42], b: [-0.08, 0.92, 0.45], r: 0.055, c: 0x4b2c93, k: 0.03 }, { t: 'c', a: [0.32, 0.92, 0.42], b: [0.08, 0.92, 0.45], r: 0.055, c: 0x4b2c93, k: 0.03 },
+          ], 0.042)))); grin(body, 0.17, 0.56, 0.475, true);
+    eye(0.12, -0.19, 0.74, 0.4); eye(0.12, 0.19, 0.74, 0.4); foot(0x4b2c93, 1.35, -0.3); foot(0x4b2c93, 1.35, 0.3); hand(V, 1.7, -0.76, 0.42); hand(V, 1.7, 0.76, 0.42); hat.position.set(0, 1.03, 0);
+  }
+  body.add(hat);
+  const rig: Rig = { root, body, eyes, feet, hands, hat, height: [0.9, 1.5, 1.15][h] };
+  if (h === 1) rig.arm = [0, 1].map(() => { const m = mesh(once('arm', () => tint(new THREE.CylinderGeometry(0.06, 0.075, 1, 10, 3).translate(0, 0.5, 0), 0x59c43b))); m.visible = false; return m; });
+  return rig;
+}
+
+export const HATS = [
+  { name: 'No hat', cost: 0 }, { name: 'Party cone', cost: 60 }, { name: 'Mushroom', cost: 120 }, { name: 'Propeller', cost: 200 }, { name: 'Top hat', cost: 300 }, { name: 'Crown', cost: 500 },
+];
+export function hatMesh(i: number): THREE.Group {
+  const g = new THREE.Group(), P: Record<number, Prim[]> = {
+    1: [{ t: 'c', a: [0, 0, 0], b: [0, 0.4, 0], r: 0.19, r2: 0.03, c: 0x2f9bff }, { t: 'e', p: [0, 0.45, 0], r: 0.08, c: 0xffc531, k: 0.02 }, { t: 'e', p: [0, 0.14, 0.15], r: 0.05, c: 0xff4f8b, k: 0.01 }, { t: 'e', p: [0.12, 0.05, 0.12], r: 0.05, c: 0xffc531, k: 0.01 }],
+    2: [{ t: 'e', p: [0, 0.12, 0], r: [0.36, 0.2, 0.36], c: 0xe5342b }, { t: 'e', p: [0, 0.27, 0.16], r: [0.09, 0.06, 0.08], c: WHITE, k: 0.01 }, { t: 'e', p: [0.23, 0.18, 0.12], r: [0.07, 0.07, 0.07], c: WHITE, k: 0.01 }, { t: 'e', p: [-0.23, 0.18, 0.12], r: 0.07, c: WHITE, k: 0.01 }],
+    3: [{ t: 'e', p: [0, 0.02, 0], r: [0.26, 0.2, 0.26], c: 0xffc531 }, { t: 'e', p: [0, 0.02, 0.14], r: [0.1, 0.19, 0.17], c: 0xe5342b, k: 0.01 }, { t: 'c', a: [0, 0.18, 0], b: [0, 0.32, 0], r: 0.03, c: INK, k: 0.01 }],
+    4: [{ t: 'e', p: [0, 0.02, 0], r: [0.36, 0.05, 0.36], c: 0x33303f }, { t: 'b', p: [0, 0.25, 0], s: [0.21, 0.24, 0.21], r: 0.1, c: 0x33303f, k: 0.03 }, { t: 'e', p: [0, 0.1, 0], r: [0.25, 0.05, 0.25], c: 0xe5342b, k: 0.01 }],
+    5: [{ t: 'e', p: [0, 0.05, 0], r: [0.28, 0.09, 0.28], c: 0xffb81c }, ...[0, 1, 2, 3, 4].flatMap((k): Prim[] => { const a = k * 1.257 + 1.57, x = Math.cos(a) * 0.23, z = Math.sin(a) * 0.23; return [{ t: 'c', a: [x, 0.08, z], b: [x * 1.15, 0.28, z * 1.15], r: 0.06, r2: 0.02, c: 0xffb81c, k: 0.03 }, { t: 'e', p: [x * 1.15, 0.31, z * 1.15], r: 0.045, c: 0xe5342b, k: 0.005 }]; })],
+  };
+  if (P[i]) g.add(mesh(once(`hat${i}`, () => sculpt(P[i], 0.026))));
+  if (i === 3) { const b = mesh(once('blade', () => sculpt([{ t: 'e', p: [0.2, 0, 0], r: [0.2, 0.025, 0.06], c: 0x2f9bff }, { t: 'e', p: [-0.2, 0, 0], r: [0.2, 0.025, 0.06], c: 0xff4f8b, k: 0.02 }], 0.024))); b.position.y = 0.33; b.name = 'spin'; g.add(b); }
+  return g;
+}
+
+export interface Figure { root: THREE.Group; eyes: Eye[]; parts: Record<string, THREE.Object3D> }
+export function figure(k: string): Figure {
+  const root = new THREE.Group(), eyes: Eye[] = [], parts: Record<string, THREE.Object3D> = {};
+  const add = (name: string, prims: () => Prim[], cell = 0.04) => { const m = mesh(once(`${k}.${name}`, () => sculpt(prims(), cell))); root.add(m); parts[name] = m; return m; };
+  const eye = (r: number, x: number, y: number, z: number, lid?: number) => { const e = new Eye(r, lid); e.position.set(x, y, z); root.add(e); eyes.push(e); };
+  switch (k) {
+    case 'slug': {
+      const P = 0xff6fa5, S = 0x8f4fd6;
+      add('body', () => [{ t: 'c', a: [0, 0.16, -0.5], b: [0, 0.18, 0.3], r: 0.12, r2: 0.19, c: P }, { t: 'c', a: [0, 0.2, 0.32], b: [0, 0.5, 0.45], r: 0.17, r2: 0.15, c: P, k: 0.12 }, { t: 'e', p: [0, 0.42, -0.12], r: [0.25, 0.31, 0.33], c: S, k: 0.04 }, { t: 'e', p: [0.2, 0.44, -0.12], r: [0.1, 0.17, 0.18], c: 0xffc531, k: 0.02 }, { t: 'e', p: [-0.2, 0.44, -0.12], r: [0.1, 0.17, 0.18], c: 0xffc531, k: 0.02 }, { t: 'c', a: [-0.08, 0.6, 0.45], b: [-0.12, 0.74, 0.48], r: 0.045, c: P, k: 0.05 }, { t: 'c', a: [0.08, 0.6, 0.45], b: [0.12, 0.74, 0.48], r: 0.045, c: P, k: 0.05 }]);
+      eye(0.1, -0.12, 0.8, 0.5, P); eye(0.1, 0.12, 0.8, 0.5, P); break;
+    }
+    case 'egg':
+      add('body', () => [{ t: 'e', p: [0, 0.52, 0], r: [0.36, 0.43, 0.36], c: 0xfff0d8 }, { t: 'e', p: [0, 0.42, 0.3], r: [0.17, 0.11, 0.12], c: 0xffb81c, k: 0.03 }, { t: 'c', a: [-0.25, 0.74, 0.27], b: [-0.06, 0.66, 0.36], r: 0.035, c: INK, k: 0.01 }, { t: 'c', a: [0.25, 0.74, 0.27], b: [0.06, 0.66, 0.36], r: 0.035, c: INK, k: 0.01 }, { t: 'e', p: [-0.15, 0.06, 0.05], r: [0.11, 0.07, 0.17], c: 0xff7a1f, k: 0.03 }, { t: 'e', p: [0.15, 0.06, 0.05], r: [0.11, 0.07, 0.17], c: 0xff7a1f, k: 0.03 }]);
+      eye(0.085, -0.13, 0.58, 0.31); eye(0.085, 0.13, 0.58, 0.31); break;
+    case 'buzz':
+      add('body', () => [{ t: 'e', p: [0, 0.38, 0], r: [0.32, 0.3, 0.44], c: 0xffc531 }, { t: 'e', p: [0, 0.38, -0.02], r: [0.335, 0.315, 0.07], c: INK, k: 0.01 }, { t: 'e', p: [0, 0.38, -0.24], r: [0.29, 0.27, 0.06], c: INK, k: 0.01 }, { t: 'c', a: [0, 0.36, -0.42], b: [0, 0.34, -0.62], r: 0.07, r2: 0.015, c: INK, k: 0.03 }, { t: 'c', a: [-0.1, 0.62, 0.25], b: [-0.18, 0.8, 0.36], r: 0.03, c: INK, k: 0.02 }, { t: 'c', a: [0.1, 0.62, 0.25], b: [0.18, 0.8, 0.36], r: 0.03, c: INK, k: 0.02 }]);
+      for (const s of [-1, 1]) { const w = add(`wing${s}`, () => [{ t: 'e', p: [s * 0.3, 0.05, -0.03], r: [0.32, 0.035, 0.18], c: 0xdff4ff }], 0.03); w.position.set(s * 0.12, 0.64, 0); }
+      eye(0.12, -0.14, 0.46, 0.34); eye(0.12, 0.14, 0.46, 0.34); break;
+    case 'urchin': {
+      const r = rng(5);
+      add('body', () => [{ t: 'e', p: [0, 0.42, 0], r: 0.33, c: 0x3a2b52 }, ...Array.from({ length: 24 }, (_, i): Prim => { const y = 1 - ((i + 0.5) / 24) * 1.75, q = Math.sqrt(1 - y * y), a = i * 2.4 + r() * 0.2, d: [number, number, number] = [Math.cos(a) * q, y, Math.sin(a) * q]; return { t: 'c', a: [d[0] * 0.28, 0.42 + d[1] * 0.28, d[2] * 0.28], b: [d[0] * 0.58, 0.42 + d[1] * 0.52, d[2] * 0.58], r: 0.075, r2: 0.015, c: d[1] > -2 ? 0xe5342b : 0, k: 0.03 }; })], 0.036);
+      eye(0.12, -0.13, 0.5, 0.3, 0x3a2b52); eye(0.12, 0.13, 0.5, 0.3, 0x3a2b52); break;
+    }
+    case 'moth':
+      add('body', () => [{ t: 'c', a: [0, 0.2, -0.08], b: [0, 0.55, 0.05], r: 0.14, r2: 0.2, c: 0xcdbfe8 }, { t: 'e', p: [0, 0.4, 0.02], r: [0.22, 0.1, 0.2], c: 0xfff0d8, k: 0.05 }, { t: 'c', a: [-0.07, 0.72, 0.08], b: [-0.2, 0.95, 0.1], r: 0.03, r2: 0.05, c: 0x8c78c4, k: 0.02 }, { t: 'c', a: [0.07, 0.72, 0.08], b: [0.2, 0.95, 0.1], r: 0.03, r2: 0.05, c: 0x8c78c4, k: 0.02 }]);
+      for (const s of [-1, 1]) { const w = add(`wing${s}`, () => [{ t: 'e', p: [s * 0.36, 0.12, 0], r: [0.36, 0.28, 0.05], c: 0x8c78c4 }, { t: 'e', p: [s * 0.26, -0.2, 0], r: [0.24, 0.18, 0.05], c: 0xa78fe0, k: 0.04 }, { t: 'e', p: [s * 0.42, 0.14, 0.04], r: [0.13, 0.13, 0.03], c: 0xffd76b, k: 0.01 }], 0.034); w.position.set(s * 0.1, 0.45, -0.05); }
+      eye(0.12, -0.12, 0.6, 0.2); eye(0.12, 0.12, 0.6, 0.2); break;
+    case 'fork':
+      add('body', () => [{ t: 'c', a: [0, 1.0, 0], b: [0, 2.3, 0], r: 0.09, r2: 0.13, c: 0xb9c4d2 }, { t: 'b', p: [0, 0.82, 0], s: [0.3, 0.2, 0.09], r: 0.08, c: 0xb9c4d2, k: 0.1 }, ...[-0.22, 0, 0.22].map((x): Prim => ({ t: 'c', a: [x, 0.75, 0], b: [x, 0.08, 0], r: 0.07, r2: 0.04, c: 0xb9c4d2, k: 0.03 }))], 0.045);
+      eye(0.09, -0.11, 0.88, 0.1); eye(0.09, 0.11, 0.88, 0.1); break;
+    case 'gulpo': {
+      const G = 0x3fae5a, Y = 0xffb81c;
+      add('body', () => [{ t: 'c', a: [0, 0.6, -1.3], b: [0, 0.75, 0.3], r: 0.45, r2: 0.8, c: G }, { t: 'e', p: [0, 1.15, 0.45], r: [0.95, 0.95, 0.85], c: G, k: 0.35 }, { t: 'e', p: [0, 0.7, 0.75], r: [0.72, 0.55, 0.55], c: 0xc6f08a, k: 0.12 }, { t: 'e', p: [0, 0.98, 1.3], r: [0.55, 0.2, 0.4], c: 0x5a1230, k: 0.08, neg: true }, ...[-0.3, 0, 0.3].map((x): Prim => ({ t: 'e', p: [x, 1.12, 1.12], r: [0.1, 0.13, 0.08], c: WHITE, k: 0.02 })), { t: 'e', p: [0.6, 1.6, -0.1], r: 0.2, c: 0x2c7d43, k: 0.06 }, { t: 'e', p: [-0.55, 1.3, -0.5], r: 0.24, c: 0x2c7d43, k: 0.06 }, { t: 'e', p: [0.3, 1.2, -0.9], r: 0.2, c: 0x2c7d43, k: 0.06 }], 0.09);
+      const c = add('crown', () => [{ t: 'e', p: [0, 0.05, 0], r: [0.5, 0.16, 0.5], c: Y }, ...[0, 1, 2, 3, 4].flatMap((q): Prim[] => { const a = q * 1.257 + 1.57, x = Math.cos(a) * 0.42, z = Math.sin(a) * 0.42; return [{ t: 'c', a: [x, 0.1, z], b: [x * 1.15, 0.5, z * 1.15], r: 0.11, r2: 0.04, c: Y, k: 0.05 }, { t: 'e', p: [x * 1.15, 0.55, z * 1.15], r: 0.09, c: 0xe5342b, k: 0.01 }]; })], 0.055); c.position.set(0, 2.05, 0.35);
+      eye(0.28, -0.4, 1.75, 0.95, G); eye(0.28, 0.4, 1.75, 0.95, G); break;
+    }
+    case 'toaster': {
+      const R = 0xe8473f, C = 0xd9e2ec;
+      add('body', () => [{ t: 'b', p: [0, 1.4, 0], s: [1.65, 1.2, 0.95], r: 0.45, c: R }, { t: 'b', p: [0, 0.22, 0], s: [1.7, 0.22, 1], r: 0.18, c: C, k: 0.04 }, { t: 'b', p: [0, 2.6, 0.32], s: [1.15, 0.35, 0.16], r: 0.1, c: 0x3a1420, k: 0.05, neg: true }, { t: 'b', p: [0, 2.6, -0.32], s: [1.15, 0.35, 0.16], r: 0.1, c: 0x3a1420, k: 0.05, neg: true }, { t: 'e', p: [0, 0.95, 1.02], r: [0.7, 0.24, 0.25], c: 0x3a1420, k: 0.06, neg: true }, ...[-0.42, -0.14, 0.14, 0.42].map((x): Prim => ({ t: 'b', p: [x, 1.12, 0.9], s: [0.11, 0.12, 0.08], r: 0.04, c: WHITE, k: 0.01 })), { t: 'c', a: [-0.95, 2.0, 0.96], b: [-0.25, 1.82, 1], r: 0.1, c: 0x8d1f27, k: 0.04 }, { t: 'c', a: [0.95, 2.0, 0.96], b: [0.25, 1.82, 1], r: 0.1, c: 0x8d1f27, k: 0.04 }], 0.085);
+      const l = add('lever', () => [{ t: 'e', p: [0, 0, 0], r: [0.3, 0.13, 0.2], c: 0xffc531 }], 0.06); l.position.set(1.82, 1.7, 0);
+      eye(0.26, -0.5, 1.55, 0.92); eye(0.26, 0.5, 1.55, 0.92); break;
+    }
+    case 'toast': add('body', () => [{ t: 'b', p: [0, 0.32, 0], s: [0.42, 0.34, 0.12], r: 0.1, c: 0xc9803a }, { t: 'e', p: [0, 0.6, 0], r: [0.46, 0.16, 0.13], c: 0xc9803a, k: 0.05 }, { t: 'b', p: [0, 0.34, 0.09], s: [0.32, 0.27, 0.07], r: 0.05, c: 0xffdf9e, k: 0.02 }], 0.045); break;
+    case 'pin': { // axis along z: the round end faces the camera and wears the face
+      const W = 0xe0a05a, D = 0xb86f35;
+      const roll = new THREE.Group(); root.add(roll); parts.roll = roll;
+      const m = mesh(once('pin.roll', () => sculpt([{ t: 'c', a: [0, 0, -1.6], b: [0, 0, 0.35], r: 1.18, c: W, k: 0.1 }, { t: 'e', p: [0, 0, 1.45], r: [1.3, 1.3, 0.55], c: D, k: 0.05, neg: true }, { t: 'e', p: [0.72, 0.72, 0.9], r: 0.16, c: D, k: 0.05 }, { t: 'e', p: [-0.8, -0.6, 0.9], r: 0.13, c: D, k: 0.05 }, ...[0, 1, 2, 3].map((q): Prim => { const a = q * 1.571 + 0.4; return { t: 'e', p: [Math.cos(a) * 1.16, Math.sin(a) * 1.16, -0.5], r: [0.12, 0.12, 0.7], c: 0xffe2b0, k: 0.03 }; })], 0.095)));
+      roll.add(m);
+      const face = new THREE.Group(); root.add(face); parts.face = face;
+      face.add(mesh(once('pin.face', () => sculpt([{ t: 'e', p: [0, -0.02, 0.92], r: [0.82, 0.8, 0.2], c: 0xe5342b }, { t: 'e', p: [0, -0.36, 1.12], r: [0.42, 0.17, 0.14], c: INK, k: 0.04, neg: true }, { t: 'c', a: [-0.55, 0.46, 1.07], b: [-0.12, 0.26, 1.16], r: 0.075, c: 0x7a1218, k: 0.03 }, { t: 'c', a: [0.55, 0.46, 1.07], b: [0.12, 0.26, 1.16], r: 0.075, c: 0x7a1218, k: 0.03 }], 0.06))));
+      for (const x of [-0.27, 0.27]) { const e = new Eye(0.2); e.position.set(x, 0.08, 1.06); face.add(e); eyes.push(e); }
+      root.children.forEach((c) => (c.position.y = 1.2)); break;
+    }
+    case 'wave': add('body', () => [{ t: 'e', p: [0, 0.2, 0], r: [0.4, 0.3, 1], c: 0xffc531 }, { t: 'e', p: [0.1, 0.5, 0], r: [0.2, 0.3, 0.8], c: 0xfff0b8, k: 0.15 }], 0.07); break;
+  }
+  return { root, eyes, parts };
+}
+
+/** Small round details stay separate balls: painting them on would blur them. */
+const dots = (at: number[][], c: number, prims: Prim[], cell: number) => mergeGeometries([sculpt(prims, cell), ...at.map(([x, y, z, q]) => tint(new THREE.SphereGeometry(q, 10, 8).translate(x, y, z), c))])!;
+
+/** Level furniture, one geometry each. */
+export function prop(k: string): THREE.BufferGeometry {
+  return once(`prop.${k}`, () => {
+    switch (k) {
+      case 'bead': return tint(new THREE.SphereGeometry(0.2, 14, 10).scale(1, 1, 0.8), 0xffffff);
+      case 'peg': return sculpt([{ t: 'c', a: [0, 0, -2.6], b: [0, 0, 0.25], r: 0.12, c: 0xc98a4b }, { t: 'e', p: [0, 0, 0.3], r: [0.32, 0.32, 0.2], c: 0xff4f8b, k: 0.05 }, { t: 'e', p: [0, 0, 0.5], r: [0.13, 0.13, 0.07], c: 0xffd76b, k: 0.02 }], 0.05);
+      case 'mushroom': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0, 0.35, 0], r: 0.32, r2: 0.25, c: 0xfff0d8 }, { t: 'e', p: [0, 0.48, 0], r: [0.92, 0.3, 0.8], c: 0xe5342b, k: 0.06 }, { t: 'e', p: [0.05, 0.75, 0.2], r: [0.2, 0.07, 0.17], c: WHITE, k: 0.01 }, { t: 'e', p: [-0.5, 0.63, 0.25], r: [0.15, 0.1, 0.15], c: WHITE, k: 0.01 }, { t: 'e', p: [0.55, 0.58, 0.35], r: [0.14, 0.1, 0.12], c: WHITE, k: 0.01 }], 0.055);
+      case 'cutter': { // star-shaped cookie cutter
+        const s = new THREE.Shape(), h = new THREE.Path(); for (let i = 0; i <= 12; i++) { const a = (i / 12) * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.52 : 0.88; if (i) { s.lineTo(Math.cos(a) * r, Math.sin(a) * r); h.lineTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); } else { s.moveTo(Math.cos(a) * r, Math.sin(a) * r); h.moveTo(Math.cos(a) * r * 0.8, Math.sin(a) * r * 0.8); } }
+        s.holes.push(h); return tint(new THREE.ExtrudeGeometry(s, { depth: 0.5, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.05, bevelSegments: 2 }).translate(0, 0, -0.25), 0xc4d0de);
+      }
+      case 'spike': return sculpt([{ t: 'c', a: [0, -0.05, 0], b: [0, 0.6, 0], r: 0.2, r2: 0.015, c: 0xe5342b }, { t: 'e', p: [0, 0, 0], r: [0.27, 0.1, 0.27], c: 0x8d1f27, k: 0.05 }], 0.045);
+      case 'burner': return sculpt([{ t: 'e', p: [0, 0.03, 0], r: [0.62, 0.13, 0.62], c: 0x33303f }, { t: 'e', p: [0, 0.14, 0], r: [0.4, 0.08, 0.4], c: 0x9aa6b6, k: 0.03 }], 0.05);
+      case 'flame': return sculpt([{ t: 'c', a: [0, 0.2, 0], b: [0, 1.5, 0], r: 0.36, r2: 0.05, c: 0xff5a1f }, { t: 'c', a: [0.24, 0.2, 0], b: [0.33, 0.85, 0], r: 0.18, r2: 0.03, c: 0xff5a1f, k: 0.08 }, { t: 'c', a: [-0.22, 0.2, 0], b: [-0.32, 1.05, 0], r: 0.18, r2: 0.03, c: 0xff5a1f, k: 0.08 }, { t: 'c', a: [0, 0.2, 0.18], b: [0, 0.85, 0.16], r: 0.23, r2: 0.04, c: 0xffe066, k: 0.03 }], 0.05);
+      case 'button': return sculpt([{ t: 'e', p: [0, 0.05, 0], r: [0.8, 0.2, 0.8], c: 0xffffff }], 0.06);
+      case 'buttonBase': return sculpt([{ t: 'e', p: [0, 0, 0], r: [1, 0.13, 1], c: 0x5b4a55 }], 0.07);
+      case 'pole': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0, 2.5, 0], r: 0.09, r2: 0.07, c: 0xfff0d8 }, { t: 'e', p: [0, 2.6, 0], r: 0.15, c: 0xffc531, k: 0.02 }, { t: 'e', p: [0, 0.03, 0], r: [0.36, 0.14, 0.36], c: 0xc98a4b, k: 0.05 }], 0.045);
+      case 'flag': return sculpt([{ t: 'c', a: [0.12, 0, 0], b: [1.0, -0.05, 0], r: 0.36, r2: 0.08, c: 0xffffff }], 0.05).scale(1, 1, 0.3);
+      case 'sign': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0.03, 0.8, 0], r: 0.09, c: 0xa8693a }, { t: 'b', p: [0.02, 1.15, 0.03], s: [0.6, 0.38, 0.11], r: 0.09, c: 0xe0a05a, k: 0.03 }, { t: 'c', a: [-0.3, 1.27, 0.14], b: [0.3, 1.25, 0.14], r: 0.04, c: 0x7a4a26, k: 0.01 }, { t: 'c', a: [-0.3, 1.1, 0.14], b: [0.18, 1.09, 0.14], r: 0.04, c: 0x7a4a26, k: 0.01 }], 0.04);
+      case 'goal': { // a chunky arch with a star on top
+        const p: Prim[] = [{ t: 'c', a: [-1.5, 0, 0], b: [-1.5, 2.3, 0], r: 0.38, c: 0x2fb8d9 }, { t: 'c', a: [1.5, 0, 0], b: [1.5, 2.3, 0], r: 0.38, c: 0xff4f8b }];
+        const cs = [0x2fb8d9, 0x59c43b, 0xffc531, 0xff7a1f, 0xff4f8b]; for (let i = 0; i < 5; i++) { const a = Math.PI - (i / 5) * Math.PI, b = a - Math.PI / 5; p.push({ t: 'c', a: [Math.cos(a) * 1.5, 2.3 + Math.sin(a) * 1.3, 0], b: [Math.cos(b) * 1.5, 2.3 + Math.sin(b) * 1.3, 0], r: 0.38, c: cs[i], k: 0.04 }); }
+        for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 1.2566; p.push({ t: 'c', a: [0, 4.4, 0.1], b: [Math.cos(a) * 0.7, 4.4 + Math.sin(a) * 0.7, 0.1], r: 0.3, r2: 0.09, c: 0xffd23f, k: i ? 0.08 : 0.02 }); }
+        return sculpt(p, 0.085);
+      }
+      case 'tree': return dots([[0.2, 2.75, 0.82, 0.13], [-0.45, 2.35, 0.78, 0.13], [0.62, 2.15, 0.7, 0.13], [-0.75, 1.9, 0.72, 0.12], [0.1, 2.05, 0.85, 0.11]], 0xe5342b, [{ t: 'c', a: [0, 0, 0], b: [0.08, 1.7, 0], r: 0.22, r2: 0.16, c: 0x8a5230 }, { t: 'e', p: [0.05, 2.4, 0], r: [0.95, 0.9, 0.85], c: 0x3fa548, k: 0.08 }, { t: 'e', p: [-0.6, 2.0, 0.2], r: 0.55, c: 0x57bd4c, k: 0.12 }, { t: 'e', p: [0.7, 2.1, 0.15], r: 0.55, c: 0x348f44, k: 0.12 }], 0.1);
+      case 'flower': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0.05, 0.6, 0], r: 0.045, c: 0x3fa548 }, ...[0, 1, 2, 3, 4].map((q): Prim => ({ t: 'e', p: [0.05 + Math.cos(q * 1.257) * 0.17, 0.7 + Math.sin(q * 1.257) * 0.17, 0], r: [0.12, 0.12, 0.06], c: 0xffffff, k: 0.02 })), { t: 'e', p: [0.05, 0.7, 0.05], r: 0.1, c: 0xffc531, k: 0.01 }], 0.04);
+      case 'bush': return sculpt([{ t: 'e', p: [0, 0.2, 0], r: [0.6, 0.45, 0.4], c: 0x57bd4c }, { t: 'e', p: [0.5, 0.12, 0.05], r: [0.4, 0.32, 0.35], c: 0x3fa548, k: 0.1 }, { t: 'e', p: [-0.5, 0.1, 0.05], r: [0.38, 0.3, 0.33], c: 0x79d15f, k: 0.1 }], 0.075);
+      case 'cloud': return sculpt([{ t: 'e', p: [0, 0, 0], r: [1.5, 0.8, 0.6], c: 0xfffaf0 }, { t: 'e', p: [1.3, -0.15, 0.1], r: [0.95, 0.55, 0.5], c: 0xfffaf0, k: 0.25 }, { t: 'e', p: [-1.3, -0.2, 0.1], r: [0.9, 0.5, 0.5], c: 0xfffaf0, k: 0.25 }, { t: 'e', p: [0.5, 0.55, 0], r: [0.75, 0.6, 0.5], c: 0xfffaf0, k: 0.25 }, { t: 'c', a: [0, 0.8, -0.1], b: [0, 14, -0.1], r: 0.025, c: 0xfffaf0, k: 0.01 }], 0.17);
+      case 'cherry': return sculpt([{ t: 'e', p: [0, 0.32, 0], r: [0.36, 0.33, 0.34], c: 0xd81f35 }, { t: 'c', a: [0, 0.6, 0], b: [0.25, 1.15, 0], r: 0.035, c: 0x57893a, k: 0.02 }], 0.05);
+      case 'jar': return sculpt([{ t: 'b', p: [0, 0.9, 0], s: [0.7, 0.9, 0.6], r: 0.3, c: 0xff9b54 }, { t: 'b', p: [0, 1.95, 0], s: [0.6, 0.18, 0.52], r: 0.1, c: 0xfff0d8, k: 0.03 }, { t: 'b', p: [0, 0.9, 0.55], s: [0.45, 0.35, 0.1], r: 0.06, c: 0xfff6e6, k: 0.02 }, { t: 'e', p: [0, 0.9, 0.66], r: [0.17, 0.17, 0.05], c: 0xe5342b, k: 0.01 }], 0.1);
+      case 'mug': return sculpt([{ t: 'b', p: [0, 0.6, 0], s: [0.55, 0.6, 0.5], r: 0.2, c: 0x2fb8d9 }, { t: 'e', p: [0, 1.25, 0], r: [0.42, 0.25, 0.38], c: 0x5a2d1a, k: 0.04, neg: true }, { t: 'c', a: [0.55, 0.9, 0], b: [0.9, 0.75, 0], r: 0.09, c: 0x2fb8d9, k: 0.04 }, { t: 'c', a: [0.9, 0.75, 0], b: [0.55, 0.3, 0], r: 0.09, c: 0x2fb8d9, k: 0.04 }], 0.08);
+      case 'spoon': return sculpt([{ t: 'c', a: [0, 0.2, 0], b: [0, 2.2, 0], r: 0.09, r2: 0.12, c: 0xc98a4b }, { t: 'e', p: [0, -0.2, 0], r: [0.42, 0.55, 0.16], c: 0xc98a4b, k: 0.1 }], 0.08);
+      case 'candy': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0, 1.1, 0], r: 0.05, c: 0xfff6e6 }, { t: 'e', p: [0, 1.4, 0], r: [0.45, 0.45, 0.16], c: 0xff4f8b, k: 0.01 }, { t: 'e', p: [0, 1.4, 0.08], r: [0.3, 0.3, 0.13], c: 0xfff6e6, k: 0.01 }, { t: 'e', p: [0, 1.4, 0.13], r: [0.16, 0.16, 0.12], c: 0xff4f8b, k: 0.01 }], 0.055);
+      case 'crystal': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0.1, 1.3, 0], r: 0.22, r2: 0.05, c: 0x59e0d2 }, { t: 'c', a: [0.25, 0, 0.1], b: [0.6, 0.8, 0.1], r: 0.16, r2: 0.04, c: 0x8af0e0, k: 0.05 }, { t: 'c', a: [-0.25, 0, 0.05], b: [-0.5, 0.9, 0], r: 0.17, r2: 0.04, c: 0x3fb8d0, k: 0.05 }], 0.07);
+      case 'shroom': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0.06, 0.8, 0], r: 0.1, c: 0xcdbfe8 }, { t: 'e', p: [0.06, 0.9, 0], r: [0.42, 0.24, 0.38], c: 0x59e0d2, k: 0.04 }, { t: 'c', a: [0.4, 0, 0.1], b: [0.45, 0.4, 0.1], r: 0.07, c: 0xcdbfe8 }, { t: 'e', p: [0.45, 0.48, 0.1], r: [0.26, 0.16, 0.24], c: 0xff7ac0, k: 0.04 }], 0.055);
+      case 'star': return sculpt([0, 1, 2, 3, 4].map((i): Prim => { const a = Math.PI / 2 + i * 1.2566; return { t: 'c', a: [0, 0, 0], b: [Math.cos(a) * 0.55, Math.sin(a) * 0.55, 0], r: 0.22, r2: 0.05, c: 0xffe27a, k: 0.06 }; }).concat([{ t: 'c', a: [0, 0.5, -0.05], b: [0, 16, -0.05], r: 0.02, c: 0xcdbfe8, k: 0.01 }]), 0.075);
+      case 'moon': return sculpt([{ t: 'e', p: [0, 0, 0], r: [3, 3, 0.9], c: 0xffeeb8 }, { t: 'e', p: [1.0, 0.9, 0.9], r: [0.6, 0.6, 0.3], c: 0xe8cf8c, k: 0.15, neg: true }, { t: 'e', p: [-1.1, -0.2, 0.9], r: [0.8, 0.8, 0.35], c: 0xe8cf8c, k: 0.15, neg: true }, { t: 'e', p: [0.5, -1.4, 0.85], r: [0.5, 0.5, 0.3], c: 0xe8cf8c, k: 0.15, neg: true }], 0.22);
+      case 'sun': return sculpt([{ t: 'e', p: [0, 0, 0], r: [2, 2, 0.8], c: 0xffc531 }, ...Array.from({ length: 10 }, (_, i): Prim => { const a = i * 0.628; return { t: 'c', a: [Math.cos(a) * 2.5, Math.sin(a) * 2.5, 0], b: [Math.cos(a) * 3.3, Math.sin(a) * 3.3, 0], r: 0.26, r2: 0.12, c: 0xff9b2f, k: 0.01 }; })], 0.2);
+      case 'cookie': return dots([[0.3, 1.1, 0.17, 0.12], [-0.35, 1.05, 0.17, 0.12], [0.05, 0.6, 0.18, 0.12], [-0.4, 0.5, 0.16, 0.11], [0.45, 0.55, 0.16, 0.11]], 0x5a2d1a, [{ t: 'e', p: [0, 0.8, 0], r: [0.85, 0.85, 0.2], c: 0xd99a4e }], 0.08);
+    }
+    throw new Error(`no prop ${k}`);
+  });
+}
+
+/** The title, rolled out of clay sausages. */
+export function title(text: string): THREE.BufferGeometry {
+  type S = [number, number][]; const arc = (cx: number, cy: number, rx: number, ry: number, a: number, b: number, n = 9): S => Array.from({ length: n + 1 }, (_, i) => { const t = ((a + ((b - a) * i) / n) * Math.PI) / 180; return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; });
+  const F: Record<string, S[]> = { S: [[...arc(0.5, 1.1, 0.42, 0.38, 40, 270), ...arc(0.5, 0.36, 0.45, 0.38, 90, -140)]], M: [[[0, 0], [0.1, 1.45], [0.6, 0.55], [1.1, 1.45], [1.2, 0]]], O: [arc(0.55, 0.72, 0.52, 0.72, 0, 360, 16)], H: [[[0.05, 0], [0.05, 1.45]], [[0.9, 0], [0.9, 1.45]], [[0.05, 0.72], [0.9, 0.72]]] };
+  const W: Record<string, number> = { S: 1.0, M: 1.2, O: 1.1, H: 0.95 }, cs = [0xff7a1f, 0x59c43b, 0xffc531, 0xff4f8b, 0x2fb8d9, 0x7a4fd0], out: THREE.BufferGeometry[] = [];
+  let x = 0; const r = rng(3);
+  [...text].forEach((ch, i) => {
+    const p: Prim[] = []; for (const s of F[ch]) for (let j = 0; j + 1 < s.length; j++) p.push({ t: 'c', a: [s[j][0], s[j][1], 0], b: [s[j + 1][0], s[j + 1][1], 0], r: 0.24, c: cs[i % 6], k: 0.03 });
+    out.push(sculpt(p, 0.06).translate(-W[ch] / 2, -0.7, 0).rotateZ((r() - 0.5) * 0.22).translate(x + W[ch] / 2, (r() - 0.5) * 0.18, 0)); x += W[ch] + 0.62;
+  });
+  return mergeGeometries(out)!.translate(-(x - 0.62) / 2, 0, 0);
+}
