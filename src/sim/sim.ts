@@ -40,7 +40,7 @@ export const N = 8, X = 0, Y = 1, VX = 2, VY = 3, A = 4, T = 5, S = 6, HP = 7;
 const SOLID: Kind[] = ['mover', 'faller', 'crack', 'lump', 'gate', 'seesaw', 'toaster'];
 const FOES: Kind[] = ['slug', 'egg', 'buzz', 'urchin', 'moth'];
 export const FOE_SIZE: Partial<Record<Kind, [number, number]>> = { slug: [0.55, 0.75], egg: [0.42, 0.95], buzz: [0.5, 0.75], urchin: [0.6, 0.85], moth: [0.5, 0.8] };
-export const GULPO = [1.5, 2.1], TOASTER = [1.7, 2.7], PIN = [1.9, 1.8];
+export const GULPO = [1.5, 2.1], TOASTER = [1.7, 2.7], PIN = [1.2, 2.4];
 
 const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
 const toward = (v: number, to: number, d: number) => (v < to ? Math.min(v + d, to) : Math.max(v - d, to));

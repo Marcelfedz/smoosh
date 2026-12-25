@@ -1,0 +1,58 @@
+#!/usr/bin/env node
+/**
+ * Opens the built game in the installed Chrome.
+ *   node scripts/play.mjs --shots=menu,0:5,3:20      screenshots of level:second, following the solver's routes, into shots/
+ *   node scripts/play.mjs --keys                     real keyboard: menu, level 1 basics, pause, resume
+ *   node scripts/play.mjs --fps=0,3,6                median frame rate over ten seconds of a level
+ *   --routes                                       replays the solver's route of every level in the real build
+ *   --size=1600x900  --nobuild  --headed
+ */
+import { existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { chromium } from 'playwright';
+import { build, preview } from 'vite';
+const args = Object.fromEntries(process.argv.slice(2).map((a) => { const [k, v] = a.replace(/^--/, '').split('='); return [k, v ?? true]; }));
+mkdirSync('shots', { recursive: true });
+if (!args.nobuild) await build({ logLevel: 'error' });
+const server = await preview({ logLevel: 'error', preview: { port: 0, host: '127.0.0.1' } }), url = `http://127.0.0.1:${server.httpServer.address().port}/`;
+const browser = await chromium.launch({ headless: !args.headed, channel: 'chrome', args: ['--ignore-gpu-blocklist', '--enable-gpu', '--use-angle=d3d11', '--mute-audio', '--autoplay-policy=no-user-gesture-required'] });
+setTimeout(() => { console.log('time limit'); browser.close().finally(() => process.exit(1)); }, 100000).unref();
+let bad = false; const [w, h] = String(args.size ?? '1600x900').split('x').map(Number);
+const page = await (await browser.newContext({ viewport: { width: w, height: h }, hasTouch: !!args.touch, isMobile: !!args.touch })).newPage();
+page.on('console', (m) => { if (/^build/.test(m.text())) console.log(m.text()); if (m.type() === 'error' || (m.type() === 'warning' && /THREE|WebGL/.test(m.text()) && !/X4122/.test(m.text()))) { bad ||= m.type() === 'error'; console.log(m.type(), m.text().slice(0, 700)); } }); page.on('pageerror', (e) => { bad = true; console.log('pageerror', e.message, e.stack?.split('\n')[1]); });
+const go = async (q = '') => { const t = Date.now(); await page.goto(`${url}?unlock&bot${q}`); await page.waitForFunction(() => window.__smoosh, null, { timeout: 60000 }); return Date.now() - t; };
+const state = () => page.evaluate(() => window.__smoosh.state());
+const route = (l) => { const f = `shots/route-${l}.json`; return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : undefined; };
+console.log('load ms', await go('&mute'));
+for (const s of String(args.shots ?? '').split(',').filter(Boolean)) {
+  if (s === 'menu' || s === 'maps' || s === 'hats') { await page.waitForTimeout(700); if (s !== 'menu') await page.evaluate((k) => window.__smoosh[k](), s); await page.waitForTimeout(400); await page.screenshot({ path: `shots/${s}.png` }); continue; }
+  const [l, sec] = s.split(':').map(Number);
+  await page.evaluate(([l, r]) => { window.__smoosh.manual(true); window.__smoosh.start(l, r); }, [l, route(l)]); await page.waitForTimeout(700);
+  await page.evaluate((x) => window.__smoosh.run(x), sec); await page.waitForTimeout(500); await page.screenshot({ path: `shots/l${l}-${sec}.png` });
+  const q = await state(); console.log(s, `x ${q.x.toFixed(0)} hero ${q.hero} calls ${q.info.calls} tris ${(q.info.triangles / 1000).toFixed(0)}k`);
+}
+if (args.routes) for (let l = 0; l < 10; l++) { // the solver's run, inside the shipped build
+  await page.evaluate(([l, r]) => { window.__smoosh.manual(true); window.__smoosh.start(l, r); }, [l, route(l)]); await page.waitForTimeout(500);
+  await page.evaluate((x) => window.__smoosh.run(x), route(l).reduce((a, m) => a + m[4], 0) / 60 + 1); const q = await state(); if (!q.done) bad = true; console.log(q.done ? 'ok  ' : 'FAIL', `level ${l + 1} finished in the browser, ${q.t.toFixed(0)} s, ${q.beads} beads`);
+}
+if (args.fps) for (const l of String(args.fps).split(',').map(Number)) {
+  await page.evaluate(([l, r]) => { window.__smoosh.manual(false); window.__smoosh.start(l, r); }, [l, route(l)]); await page.waitForTimeout(1500);
+  const ms = await page.evaluate(() => new Promise((ok) => { const a = []; let p = performance.now(); const f = (t) => { a.push(t - p); p = t; if (a.length > 500 || a.reduce((x, y) => x + y, 0) > 10000) ok(a.slice(5).sort((x, y) => x - y)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+  const q = await state(); console.log(`level ${l + 1}: median ${(1000 / ms[ms.length >> 1]).toFixed(0)} fps, worst 5% ${(1000 / ms[Math.floor(ms.length * 0.95)]).toFixed(0)} fps, resolution ${q.quality.toFixed(2)}`);
+}
+if (args.keys) {
+  const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad = true; };
+  await page.evaluate(() => { const s = window.__smoosh.save; Object.assign(s, { done: {}, beads: 0, heroes: 1 }); });
+  await page.click('#go'); await page.waitForTimeout(900); let a = await state(); ok('level 1 starts', a.mode === 'play' && a.level === 0);
+  await page.keyboard.down('KeyD'); await page.waitForTimeout(900); let b = await state(); ok('D runs right', b.x > a.x + 3);
+  await page.keyboard.down('Space'); await page.waitForTimeout(180); const c = await state(); ok('Space jumps', c.y > b.y + 0.6); await page.keyboard.up('Space'); await page.keyboard.up('KeyD');
+  await page.keyboard.press('Digit2'); await page.waitForTimeout(150); ok('Noodle is locked at first', (await state()).hero === 0);
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200); a = await state(); await page.waitForTimeout(400); b = await state(); ok('Escape pauses', b.mode === 'pause' && a.t === b.t);
+  await page.click('#re'); await page.waitForTimeout(300); ok('resume', (await state()).t > b.t);
+  await page.evaluate(() => window.__smoosh.poke((s) => { s.heroes = 7; })); for (const [key, h, n] of [['Digit3', 2, '3 turns into Thud'], ['KeyQ', 1, 'Q goes back to Noodle'], ['KeyE', 2, 'E goes on to Thud'], ['Digit1', 0, '1 turns into Bop']]) {
+    const t = Date.now(); await page.keyboard.press(key); const hit = await page.waitForFunction((x) => window.__smoosh.state().hero === x, h, { timeout: 2000 }).then(() => true, () => false); ok(`${n} (${Date.now() - t} ms)`, hit);
+  }
+  await page.evaluate(() => window.__smoosh.poke((s, m) => { s.p.x = m.L.end - 6; s.p.y = 60; s.p.cp = -1; for (const g of m.L.grounds) if (g.x1 === m.L.end) s.p.y = g.ys[0] + 1; })); await page.waitForSelector('#nx', { timeout: 6000 }); ok('goal shows the result', (await state()).mode === 'end');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('smoosh.v1'))); ok('progress is saved', !!saved.done[0]); await page.screenshot({ path: 'shots/end.png' });
+  await page.click('#nx'); await page.waitForTimeout(900); ok('next level', (await state()).level === 1);
+}
+await browser.close(); server.httpServer.close(); process.exit(bad ? 1 : 0);

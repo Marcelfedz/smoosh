@@ -1,0 +1,258 @@
+/** Draws a running simulation: figures posed on twos (12 a second) while the camera and positions stay smooth. */
+import * as THREE from 'three';
+import { A, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
+import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
+import { Eye, figure, hatMesh, hero, mesh, prop, title, type Figure, type Rig } from './models.ts';
+import { LOOKS, slab, World } from './world.ts';
+
+interface View { i: number; d: Ent; o: THREE.Object3D; up: (e: Float64Array, o: number, t: number, s: State) => void; wide: number }
+interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; life: number; c: THREE.Color; floor: number }
+
+const r = rng(99), hot = (g: number) => clay({ vertexColors: true, alive: true, glow: g, scale: 0.5 });
+
+export class Stage {
+  scene = new THREE.Scene(); cam = new THREE.PerspectiveCamera(30, 16 / 9, 2, 90);
+  world!: World; sim!: Sim; views: View[] = []; rigs: Rig[]; hatId = -1;
+  private sun = new THREE.DirectionalLight(0xffffff, 3); private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1); private lamp = new THREE.PointLight(0xffd9a0, 0, 9, 1.6);
+  private dyn = new THREE.Group(); private beads!: THREE.InstancedMesh; private beadIds: number[] = [];
+  private bits: Bit[] = []; private bitMesh: THREE.InstancedMesh; private bitN = 0;
+  private cx = 0; private cy = 0; private cz = 19; shake = 0; private sq = 0; private sqv = 0; private lean = 0; private yaw = 0.7; private walk = 0; private pose = 0; private tick = -1;
+  private m4 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private sc = new THREE.Vector3(); private eul = new THREE.Euler();
+  focus = 19; aspect = 16 / 9; blink = 0; private ghost = 0; menu: THREE.Group | null = null;
+
+  constructor(renderer: THREE.WebGLRenderer) {
+    // Two soft boxes reflected in the clay.
+    const env = new THREE.Scene(); env.background = new THREE.Color(0x50505a);
+    for (const [x, y, z, w, h, k] of [[-4, 5, 4, 5, 3, 6], [6, 3, 2, 2, 5, 3], [0, 7, -3, 8, 2, 2]]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(k, k, k), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); }
+    const pm = new THREE.PMREMGenerator(renderer); this.scene.environment = pm.fromScene(env, 0.035).texture; this.scene.environmentIntensity = 0.32; pm.dispose();
+    this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 5;
+    Object.assign(this.sun.shadow.camera, { left: -19, right: 19, top: 13, bottom: -13, near: 1, far: 60 });
+    this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp, this.dyn);
+    this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.visible = false; this.scene.add(g.root); g.arm?.forEach((a) => this.scene.add(a)); return g; });
+    this.bitMesh = new THREE.InstancedMesh(tint(new THREE.IcosahedronGeometry(1, 2), 0xffffff), clay({ vertexColors: true, scale: 0.6 }), 260);
+    this.bitMesh.castShadow = true; this.bitMesh.frustumCulled = false; this.bitMesh.count = 0; this.bitMesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(this.bitMesh);
+  }
+
+  hat(i: number) { if (i === this.hatId) return; this.hatId = i; for (const g of this.rigs) { g.hat.clear(); if (i) g.hat.add(hatMesh(i)); } }
+
+  load(sim: Sim, s: State) {
+    this.world?.dispose(); this.dyn.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.dyn.clear(); this.views = []; this.menu = null;
+    this.sim = sim; this.world = new World(sim.L); this.scene.add(this.world.group);
+    const K = this.world.look; this.sun.color.set(K.key); this.sun.intensity = K.keyI; this.hemi.color.set(K.fill[0]); this.hemi.groundColor.set(K.fill[1]); this.hemi.intensity = K.fill[2];
+    this.scene.background = new THREE.Color(K.sky[1]); this.lamp.intensity = sim.L.world === 2 ? 26 : 0;
+    this.beadIds = []; sim.L.ents.forEach((d, i) => { if (d.k === 'bead') this.beadIds.push(i); else this.make(d, i); });
+    this.beads = new THREE.InstancedMesh(prop('bead'), clay({ vertexColors: true, color: K.bead, scale: 0.9, rough: 0.35, glow: 0.12 }), this.beadIds.length || 1); this.beads.castShadow = true; this.beads.frustumCulled = false; this.dyn.add(this.beads);
+    this.bits = []; this.snap(s);
+  }
+  snap(s: State) { this.cx = s.p.x + 2; this.cy = s.p.y + 2.2; }
+
+  private make(d: Ent, i: number) {
+    const g = new THREE.Group(), K = LOOKS[this.sim.L.world]; let up: View['up'] = () => {}, wide = d.w ?? 2;
+    const plain = clay({ vertexColors: true }), add = (geo: THREE.BufferGeometry, mat: THREE.Material = plain) => { const m = new THREE.Mesh(geo, mat); m.castShadow = m.receiveShadow = true; g.add(m); return m; };
+    switch (d.k) {
+      case 'mover': case 'faller': {
+        const w = d.w ?? 3, mv = d.k === 'mover', c = mv ? 0x2fb8d9 : 0xf4a6c0;
+        add(slab(-0.05, -0.5, w + 0.1, 0.5, -1.4, 1, 0.2, c, 0.05, i)); for (let q = 0; q < Math.round(w); q++) add(tint(new THREE.SphereGeometry(0.13, 10, 8).scale(1, 1, 0.5).translate(0.5 + q * ((w - 1) / Math.max(1, Math.round(w) - 1)), -0.25, 1), mv ? 0xfff0d8 : 0xe5607f));
+        if (mv) { add(tint(new THREE.CylinderGeometry(0.03, 0.03, 26, 6).translate(w * 0.12, 13, -0.6), 0xfff0d8)); add(tint(new THREE.CylinderGeometry(0.03, 0.03, 26, 6).translate(w * 0.88, 13, -0.6), 0xfff0d8)); }
+        up = mv ? (_e, _o, t) => { const [x, y] = Sim.moverPos(d, t); g.position.set(x, y, 0); } : (e, o, t) => { const st = e[o + S], k = e[o + T]; g.position.set(d.x + (st === 1 ? Math.sin(t * 70) * 0.05 : 0), d.y - (st === 2 ? k * k * 22 : 0), 0); const sc = st === 2 ? (k > 2.2 ? (k - 2.2) / 0.4 : k > 0.9 ? 0.001 : 1) : 1; if (st === 2 && k > 2.2) g.position.y = d.y; g.scale.setScalar(Math.max(0.001, sc)); }; break;
+      }
+      case 'crack': {
+        const w = d.w ?? 1, h = d.h ?? 1; add(slab(0, 0, w, h, -2.1, 0.95, 0.15, 0xe8d2b0, 0.09, i));
+        const cr = rng(i * 7); for (let q = 0; q < 3; q++) { let x = w * (0.2 + cr() * 0.6), y = h * (q === 0 ? 0.95 : cr()); const pts = [new THREE.Vector3(x, y, 0.95)]; for (let j = 0; j < 4; j++) { x = Math.min(w - 0.1, Math.max(0.1, x + (cr() - 0.5) * 0.7)); y = Math.max(0.08, y - 0.12 - cr() * 0.3); pts.push(new THREE.Vector3(x, y, 0.955)); } add(tint(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0), 10, 0.035, 5), 0x6b4a35)); }
+        g.position.set(d.x, d.y, 0); up = (e, o) => { g.visible = e[o + A] > 0; }; break;
+      }
+      case 'lump': {
+        const w = d.w ?? 1, h = d.h ?? 1, m = add(slab(0, 0, w, h, -0.55, 0.55, 0.2, 0xffc531, 0.06, i), clay({ vertexColors: true, color: 0xffffff, glow: 0.1 })); const st = new THREE.Mesh(prop('star'), plain); st.scale.set(0.5, 0.5, 0.6); st.position.set(w / 2, h / 2, 0.56); const face = new THREE.Group(); for (const x of [-0.16, 0.16]) { const y = new Eye(0.12); y.position.set(w / 2 + x, h * 0.55, 0.52); face.add(y); } g.add(face);
+        up = (e, o) => { const k = e[o + T] / 0.25; g.position.set(d.x, d.y + Math.sin(k * Math.PI) * 0.35, 0); const full = e[o + HP] > 0; (m.material as THREE.MeshStandardMaterial).color.set(full ? 0xffffff : 0x8a7a70); face.visible = full; }; break;
+      }
+      case 'gate': {
+        const h = d.h ?? 4, w = d.w ?? 1; for (let y = 0; y < h; y += 1.25) add(slab(0, y, w, Math.min(1.22, h - y), -2, 0.9, 0.16, Math.round(y / 1.25) % 2 ? 0xfff0d8 : 0xe5342b, 0.06, i + y));
+        up = (e, o) => { const k = e[o + S]; g.position.set(d.x, d.y - k * k * (h + 0.6), -0.1); g.visible = k < 1; }; break;
+      }
+      case 'button': { add(prop('buttonBase')); const b = add(prop('button'), clay({ vertexColors: true, color: d.heavy ? 0x7a4fd0 : 0xe5342b })); g.position.set(d.x, d.y, 0); up = (_e, _o, _t, s) => { b.scale.y = s.gates & (1 << d.id!) ? 0.35 : d.heavy ? 1.5 : 1; }; break; }
+      case 'bounce': { const m = add(prop('mushroom')); g.position.set(d.x, d.y, 0); up = (e, o) => { const k = e[o + T] / 0.35, q = Math.sin(k * 14) * k * 0.35; m.scale.set(1 + q * 0.5, 1 - q, 1 + q * 0.5); }; break; }
+      case 'spikes': { const w = d.w ?? 1; for (let q = 0; q < Math.round(w / 0.5); q++) for (const z of [-0.6, 0.15]) { const m = add(prop('spike')); m.position.set(0.25 + q * 0.5, 0, z); m.rotation.z = Math.sin(q * 9 + z) * 0.12; } g.position.set(d.x, d.y, 0); break; }
+      case 'burner': { add(prop('burner')); const f = add(prop('flame'), hot(1.3)); f.castShadow = false; f.position.y = 0.1; g.position.set(d.x, d.y, 0); up = (_e, _o, t) => { const k = Sim.burnerOn(d, t), st = Math.floor(t * 12); f.visible = k > 0; const h = k === 2 ? 1.45 + Math.sin(st * 2.1) * 0.15 : 0.22 + (st % 2) * 0.08; f.scale.set(k === 2 ? 1.05 + Math.sin(st * 1.7) * 0.08 : 0.5, h, 1); }; break; }
+      case 'cutter': { const m = add(prop('cutter'), clay({ vertexColors: true, rough: 0.25 })); add(tint(new THREE.CylinderGeometry(0.035, 0.035, d.w ?? 3, 6).translate(0, (d.w ?? 3) / 2, 0), 0xfff0d8)); up = (_e, _o, t) => { const [x, y] = Sim.cutterPos(d, t); g.position.set(x, y, 0); g.rotation.z = Math.atan2(d.x - x, d.y - y) * -1; m.rotation.z = Math.sin(t * 2) * 0.2; }; wide = 8; break; }
+      case 'peg': add(prop('peg')); g.position.set(d.x, d.y, 0); break;
+      case 'steam': {
+        const n = 11, w = d.w ?? 2, h = d.h ?? 6, m = new THREE.InstancedMesh(tint(new THREE.IcosahedronGeometry(0.42, 2), 0xffffff), clay({ vertexColors: true, alive: false, glow: 0.18, scale: 0.4 }), n); m.frustumCulled = false; g.add(m); g.position.set(d.x, d.y, -0.7);
+        up = (_e, _o, t) => { const st = Math.floor(t * 12) / 12; for (let q = 0; q < n; q++) { const u = (q / n + st * 0.42) % 1, k = Math.sin(Math.min(1, u * 1.15) * Math.PI) * (0.55 + (q % 3) * 0.3); this.m4.compose(this.v.set(Math.sin(q * 2.4 + st) * w * 0.38, u * h, Math.cos(q * 1.9) * 0.5), this.q.identity(), this.sc.set(k, k * 0.85, k * 0.7)); m.setMatrixAt(q, this.m4); } m.instanceMatrix.needsUpdate = true; }; wide = 4; break;
+      }
+      case 'seesaw': { const w = d.w ?? 6, b = new THREE.Group(); const pl = new THREE.Mesh(slab(-w / 2, -0.4, w, 0.4, -1.3, 1, 0.16, 0xff7a1f, 0.05, i), plain); pl.castShadow = pl.receiveShadow = true; b.add(pl); g.add(b); add(sculpt([{ t: 'c', a: [0, -0.5, 0], b: [0, -7, 0], r: 0.32, r2: 0.6, c: K.box }, { t: 'c', a: [0, -0.35, -1.3], b: [0, -0.35, 1.15], r: 0.26, c: 0xffc531, k: 0.05 }], 0.13)); g.position.set(d.x, d.y, 0); wide = w; up = (e, o) => { b.rotation.z = e[o + X]; }; break; }
+      case 'eye': { const y = new Eye(0.36); g.add(y); y.castShadow = true; up = (_e, _o, t, s) => { g.visible = !(s.eyes & (1 << d.id!)); g.position.set(d.x, d.y + Math.sin(t * 2.4) * 0.12, 0); const st = Math.floor(t * 12) / 12; g.rotation.y = Math.sin(st * 1.7) * 0.5; y.look(Math.cos(st * 3), Math.sin(st * 3)); }; break; }
+      case 'check': { add(prop('pole')); const f = add(prop('flag'), clay({ vertexColors: true, color: 0x9a94a8, alive: true })); f.position.set(0, 2.1, 0); g.position.set(d.x, d.y, -0.9); up = (_e, _o, t, s) => { const on = s.p.cp >= i; (f.material as THREE.MeshStandardMaterial).color.set(on ? 0xff4f8b : 0x9a94a8); f.position.y = on ? 2.1 : 0.9; f.rotation.y = on ? Math.sin(Math.floor(t * 12) * 0.7) * 0.3 : 0; f.rotation.z = on ? 0 : -0.7; }; break; }
+      case 'pick': { add(sculpt([{ t: 'b', p: [0, 0.25, 0], s: [0.8, 0.28, 0.8], r: 0.2, c: 0xfff0d8 }], 0.08)); const h = hero(d.n!); h.root.position.y = 0.55; h.root.scale.setScalar(1.05); g.add(h.root); g.position.set(d.x, d.y, -0.6); up = (e, o, t) => { h.root.visible = e[o + A] > 0; h.root.rotation.y = Math.floor(t * 12) / 12 * 1.6; }; break; }
+      case 'goal': add(prop('goal')); g.position.set(d.x + 0.6, d.y - 0.1, -1.1); g.rotation.y = -0.35; wide = 4; break;
+      case 'hint': add(prop('sign')); g.position.set(d.x, d.y, -1.1); g.rotation.y = 0.15; break;
+      default: this.creature(d, i, g); return;
+    }
+    g.visible = false; this.dyn.add(g); this.views.push({ i, d, o: g, up, wide });
+  }
+
+  private creature(d: Ent, i: number, g: THREE.Group) {
+    const k = d.k === 'chaser' ? 'pin' : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
+    let yaw = 0, roll = 0, lastX = d.x;
+    const up: View['up'] = (e, o, t, s) => {
+      const x = e[o + X], y = e[o + Y], st = e[o + S], k2 = e[o + T], alive = e[o + A] > 0, t12 = Math.floor(t * 12) / 12, p = s.p;
+      g.visible = true; g.position.set(x, y, 0);
+      f.eyes.forEach((q) => q.look((p.x - x) * 0.4 * Math.cos(yaw), (p.y - y) * 0.4));
+      if (foe) {
+        if (!alive) { if (k2 > 0.75) { g.visible = false; return; } const q = Math.min(1, k2 * 9); g.scale.set(1 + q * 0.7, Math.max(0.1, 1 - q * 0.88), 1 + q * 0.4).multiplyScalar(k2 > 0.55 ? Math.max(0.01, 1 - (k2 - 0.55) * 5) : 1); return; }
+        const want = (e[o + VX] < 0 ? -1 : 1) * 0.95; yaw += (want - yaw) * 0.15; f.root.rotation.y = yaw; let sq = 1;
+        if (d.k === 'slug') sq = 1 + Math.sin(t12 * 9 + i) * 0.13; if (d.k === 'urchin') f.root.rotation.z = Math.sin(t12 * 7 + i) * 0.16;
+        if (d.k === 'egg') sq = st === 0 ? (k2 > 0.6 ? 0.78 : 1 + Math.sin(k2 * 25) * 0.1 * Math.exp(-k2 * 6)) : 1 + Math.min(0.25, Math.abs(e[o + VY]) * 0.02);
+        if (d.k === 'buzz' || d.k === 'moth') { const w = Math.sin(t12 * (d.k === 'buzz' ? 40 : 16)) * 0.7; f.parts['wing1'].rotation.set(0, -w * 0.5, w); f.parts['wing-1'].rotation.set(0, w * 0.5, -w); }
+        g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); return;
+      }
+      switch (d.k) {
+        case 'fork': g.rotation.z = st === 1 ? Math.sin(t * 60) * 0.09 : 0; if (y < d.y - 0.1 || st) break; g.position.y += Math.sin(t12 * 2 + i) * 0.06; break;
+        case 'gulpo': {
+          const want = (e[o + VX] < 0 ? -1 : 1) * 1.05; yaw += (want - yaw) * 0.12; f.root.rotation.y = yaw; let sq = 1 + Math.sin(t12 * 5) * 0.04, tilt = 0;
+          if (st === 1) { sq = 1 - Math.min(0.28, k2 * 0.3); g.position.x += Math.sin(t * 60) * 0.04 * k2; } if (st === 2) { sq = 0.92 + Math.sin(t12 * 24) * 0.08; tilt = -0.1 * Math.sign(e[o + VX]); }
+          if (st === 3) { tilt = Math.sin(t12 * 6) * 0.12; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } if (st === 4) sq = 0.45 + Math.min(0.55, k2 * 0.8);
+          if (st === 5) { const q = Math.min(1, k2 / 1.4); sq = Math.max(0.06, 1 - q); if (k2 > 2.2) g.visible = false; } g.rotation.z = tilt; g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); f.parts.crown.rotation.z = Math.sin(t12 * 7) * 0.06; break;
+        }
+        case 'toaster': {
+          let sq = 1 + Math.sin(t12 * 6) * 0.02; const L = f.parts.lever; L.position.y = st === 2 ? 1.0 : st === 3 ? 2.0 : 1.7 - Math.min(0.7, k2 * 0.5);
+          if (st === 2) sq = 1 + Math.exp(-k2 * 12) * 0.12; if (st === 3) { g.rotation.z = Math.sin(t12 * 11) * 0.05; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } else g.rotation.z = 0; if (st === 4) sq = 0.6 + Math.min(0.4, k2 * 0.7);
+          if (st === 5) { sq = Math.max(0.06, 1 - k2 / 1.4); if (k2 > 2.2) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
+        }
+        case 'toast': case 'wave': g.visible = alive; g.rotation.z = d.k === 'toast' ? t12 * 7 + i : 0; if (d.k === 'wave') { g.scale.set(e[o + VX] < 0 ? -1 : 1, 0.8 + Math.sin(t12 * 20) * 0.2, 1); } break;
+        case 'pin': case 'chaser': {
+          const big = d.k === 'chaser' ? 1.75 : 1; roll -= (x - lastX) / (1.2 * big); lastX = x; f.parts.roll.rotation.z = roll; let sq = 1; const face = f.parts.face; face.rotation.z = Math.sin(t12 * 10) * 0.08;
+          if (d.k === 'chaser') { g.visible = st === 1 || (st === 2 && k2 < 0); if (st === 0) g.visible = false; g.scale.setScalar(big); break; }
+          if (st === 1) sq = 1 - Math.min(0.2, k2 * 0.25); if (st === 3) { face.rotation.z = Math.sin(t12 * 5) * 0.4; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } if (st === 4) sq = 0.55 + Math.min(0.45, k2 * 0.7); if (st === 6 || st === 8) sq = 1 + Math.min(0.2, Math.abs(e[o + VY]) * 0.012);
+          if (st === 5) { sq = Math.max(0.06, 1 - k2 / 1.6); if (k2 > 2.4) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
+        }
+      }
+    };
+    g.visible = false; this.dyn.add(g); this.views.push({ i, d, o: g, up, wide: 6 });
+  }
+
+  burst(x: number, y: number, n: number, colors: number[], speed = 6, size = 0.12) {
+    const floor = this.sim.groundTop(x, y + 1);
+    for (let i = 0; i < n; i++) { const a = r() * 6.28, v = speed * (0.4 + r() * 0.8), b: Bit = { x, y, z: (r() - 0.3) * 0.8, vx: Math.cos(a) * v, vy: Math.abs(Math.sin(a)) * v + 2, vz: (r() - 0.4) * 3, s: size * (0.5 + r()), life: 0.7 + r() * 0.8, c: new THREE.Color(colors[(r() * colors.length) | 0]), floor }; if (this.bits.length < 260) this.bits.push(b); else this.bits[this.bitN++ % 260] = b; }
+  }
+
+  events(ev: Sim['ev'], s: State) {
+    const C = [0xff7a1f, 0x59c43b, 0x7a4fd0], me = C[s.p.hero], K = this.world.look, dust = [K.top, K.topDark];
+    for (const e of ev) switch (e.k) {
+      case 'jump': case 'djump': this.sqv += 5; if (e.k === 'djump') this.burst(e.x, e.y, 6, [me, 0xfff0d8], 3, 0.09); else this.burst(e.x, e.y, 3, dust, 2, 0.08); break;
+      case 'land': this.sqv -= Math.min(9, e.v * 0.45); if (e.v > 9) this.burst(e.x, e.y + 0.1, 5, dust, 3, 0.09); break;
+      case 'pound': this.sqv -= 11; this.shake = 0.45; this.burst(e.x, e.y + 0.1, 20, [...dust, 0x7a4fd0], 8, 0.14); break;
+      case 'morph': this.burst(e.x, e.y + 0.6, 14, [me, C[(e.v + 1) % 3], C[(e.v + 2) % 3]], 5, 0.13); this.sq = -0.5; this.sqv = 8; break;
+      case 'squash': { const c: Record<string, number[]> = { slug: [0xff6fa5, 0x8f4fd6], egg: [0xfff0d8, 0xffb81c], buzz: [0xffc531, 0x2a1a24], urchin: [0x3a2b52, 0xe5342b], moth: [0x8c78c4, 0xffd76b] }; this.burst(e.x, e.y + 0.3, 12, c[this.sim.L.ents[e.v].k], 5.5, 0.12); this.shake = Math.max(this.shake, 0.12); break; }
+      case 'smash': this.burst(e.x, e.y, 24, [0xe8d2b0, 0xc9a77a, 0x9a7a5a], 8, 0.2); this.shake = 0.3; break;
+      case 'bead': this.burst(e.x, e.y, 3, [K.bead], 2.4, 0.06); break;
+      case 'eye': this.burst(e.x, e.y, 26, [0xffffff, 0xff4f8b, 0x59d0ff, 0xffd23f], 7, 0.11); break;
+      case 'lump': this.burst(e.x, e.y + 0.4, 5, [0xffc531], 4, 0.1); break;
+      case 'hurt': this.burst(e.x, e.y + 0.5, 12, [me], 6, 0.12); this.shake = 0.35; break;
+      case 'respawn': this.burst(e.x, e.y + 0.4, 14, [me, 0xfff0d8], 5, 0.12); this.sq = -0.6; break;
+      case 'check': this.burst(e.x, e.y + 2, 18, [0xff4f8b, 0xffd23f, 0x59d0ff], 5, 0.1); break;
+      case 'pick': case 'goal': this.burst(e.x, e.y + 1.5, 50, C.concat(0xffd23f, 0xff4f8b, 0x59d0ff), 10, 0.14); break;
+      case 'bounce': this.sqv += 9; break;
+      case 'crash': case 'slam': this.shake = 0.7; this.burst(e.x, e.y + 0.2, 24, dust, 9, 0.16); break;
+      case 'bosshit': this.shake = 0.5; this.burst(e.x, e.y, 30, [0xffd23f, 0xff4f8b, 0xffffff], 9, 0.15); break;
+      case 'bossdead': this.shake = 0.9; this.burst(e.x, e.y, 120, [0x3fae5a, 0xe8473f, 0xe0a05a, 0xffd23f], 13, 0.22); break;
+      case 'crumb': this.burst(e.x, e.y + 0.2, 10, [0xc9803a, 0xffdf9e], 5, 0.12); break;
+      case 'stab': this.shake = Math.max(this.shake, 0.18); this.burst(e.x, e.y + 0.1, 7, dust, 4, 0.1); break;
+    }
+  }
+
+  /** a: how far between the previous and the current simulation step we are. */
+  frame(s: State, prev: { x: number; y: number }, a: number, dt: number) {
+    const p = s.p, L = this.sim.L, st = Math.floor(s.t * 12), H = HEROES[p.hero];
+    const newPose = st !== this.tick; this.tick = st;
+    if (newPose) { boil.value.set((st * 0.37) % 1, (st * 0.71) % 1, (st * 0.53) % 1).multiplyScalar(0.35); boilStep.value = st % 60; }
+    const jump = Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) > 3, x = jump ? p.x : prev.x + (p.x - prev.x) * a, y = jump ? p.y : prev.y + (p.y - prev.y) * a;
+
+    // Camera: look ahead, settle on the ground, frame the arena in a boss fight.
+    let tx = x + p.face * 1.3 + p.vx * 0.22, ty = y + 1.75, tz = 17;
+    const boss = this.views.find((v) => ['gulpo', 'toaster', 'pin'].includes(v.d.k) && s.e[v.i * N + S] > 0 && s.e[v.i * N + S] !== 5);
+    if (boss) { tx = (boss.d.a! + boss.d.b!) / 2 * 0.65 + x * 0.35; ty = boss.d.y + 4; tz = 24.5; }
+    if (L.ents.some((d, i) => d.k === 'chaser' && s.e[i * N + S] === 1)) { tx = x + 0.2; tz = 22.5; }
+    tz *= Math.max(1, 1.45 / this.aspect);
+    const kx = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide ? 4 : 1.8));
+    this.cx += (tx - this.cx) * kx; this.cy += (ty - this.cy) * ky; this.cz += (tz - this.cz) * (1 - Math.exp(-dt * 2));
+    this.shake = Math.max(0, this.shake - dt * 1.6); const sh = this.shake * this.shake * 0.8;
+    this.cam.position.set(this.cx + Math.sin(s.t * 71) * sh, this.cy + 2.3 + Math.sin(s.t * 83) * sh, this.cz); this.cam.lookAt(this.cx, this.cy + 0.2, 0); this.focus = this.cz;
+    const gx = Math.round(this.cx * 2) / 2, gy2 = Math.round(this.cy * 2) / 2; this.sun.target.position.set(gx, gy2, -1); this.sun.position.set(gx - 9, gy2 + 17, 13); this.lamp.position.set(x + p.face * 0.6, y + 1.6, 1.6);
+
+    this.hero(s, x, y, newPose, dt, H.h);
+
+    const half = this.cz * 0.62 * Math.max(1, this.aspect / 1.78) + 3;
+    for (const v of this.views) {
+      const o = v.i * N, vx = v.d.k === 'seesaw' ? v.d.x : s.e[o + X];
+      if (Math.abs(vx - this.cx) > half + v.wide + Math.abs(v.d.k === 'mover' ? v.d.dx ?? 0 : 0)) { v.o.visible = false; continue; }
+      v.o.visible = true; v.up(s.e, o, s.t - (1 - a) / 60, s);
+    }
+    let n = 0; const spin = (st / 12) * 2.6;
+    for (const i of this.beadIds) { const d = L.ents[i]; if (s.got[i] || Math.abs(d.x - this.cx) > half) continue; this.m4.compose(this.v.set(d.x, d.y + Math.sin(s.t * 3 + d.x) * 0.06, 0), this.q.setFromEuler(this.eul.set(0, spin + d.x * 0.5, 0)), this.sc.set(1, 1, 1)); this.beads.setMatrixAt(n++, this.m4); }
+    this.beads.count = n; this.beads.instanceMatrix.needsUpdate = true;
+    this.particles(dt);
+  }
+
+  private particles(dt: number) {
+    let n = 0;
+    this.bits = this.bits.filter((b) => (b.life -= dt) > 0);
+    for (const b of this.bits) {
+      b.vy -= 26 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      if (b.y < b.floor + b.s * 0.5 && b.vy < 0) { b.y = b.floor + b.s * 0.5; b.vy = 0; b.vx *= 0.7; b.vz *= 0.7; }
+      const k = b.s * Math.min(1, b.life * 4), flat = b.vy === 0 ? 0.5 : 1; this.m4.compose(this.v.set(b.x, b.y, b.z), this.q.identity(), this.sc.set(k * (2 - flat), k * flat, k)); this.bitMesh.setMatrixAt(n, this.m4); this.bitMesh.setColorAt(n++, b.c);
+    }
+    this.bitMesh.count = n; this.bitMesh.instanceMatrix.needsUpdate = true; if (this.bitMesh.instanceColor) this.bitMesh.instanceColor.needsUpdate = true;
+  }
+
+  private hero(s: State, x: number, y: number, newPose: boolean, dt: number, h: number) {
+    const p = s.p, ground = p.on !== -2;
+    this.rigs.forEach((g, i) => { g.root.visible = i === p.hero && p.dead <= 0 && !(p.inv > 0 && p.inv < 1.45 && Math.floor(s.t * 16) % 2 === 0 && !s.done); g.arm?.forEach((q) => (q.visible = false)); });
+    const g = this.rigs[p.hero], k = p.hero;
+    // A damped spring for squash and stretch.
+    this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq += this.sqv * dt; this.sq = Math.max(-0.6, Math.min(0.45, this.sq));
+    if (!ground && p.swing < 0) this.walk += dt * 5; else this.walk += Math.abs(p.vx) * dt * [2.3, 2.2, 2.0][k];
+    this.ghost += dt; if (this.blink > 0) this.blink -= dt; else if (r() < dt * 0.35) this.blink = 0.13;
+    const wy = s.done ? 0 : p.face * 0.92; this.yaw += (wy - this.yaw) * (1 - Math.exp(-dt * 16));
+    this.lean += ((ground ? -p.vx * 0.022 : -p.vx * 0.014) - this.lean) * (1 - Math.exp(-dt * 12));
+    g.root.position.set(x, y, 0);
+    if (!newPose) return; // everything below is held for a whole drawing
+    this.pose++;
+    const w = this.walk, run = ground ? Math.min(1, Math.abs(p.vx) / 4) : 0, idle = Math.sin(this.ghost * 3.2) * 0.025 * (1 - run);
+    let sy = 1 + this.sq + idle + (ground ? 0 : Math.max(-0.12, Math.min(0.16, p.vy * 0.012))), sx: number;
+    if (p.glide) sy = 0.8; if (p.pound === 1) sy = 0.82; sx = 1 / Math.sqrt(Math.max(0.35, sy)); if (p.glide) sx = 1.32;
+    g.root.rotation.y = this.yaw; g.body.rotation.set(0, 0, 0); g.root.rotation.z = p.swing >= 0 ? p.ang * 0.8 : 0;
+    g.body.rotation.x = Math.min(0.35, Math.abs(this.lean) * 1.5) * (Math.sign(p.vx) === p.face ? 1 : -1); if (p.pound === 1) g.body.rotation.x = -0.15;
+    g.body.scale.set(sx, sy, sx); g.body.position.y = run * Math.abs(Math.sin(w)) * 0.09 + (p.glide ? 0.12 : 0);
+    if (s.done && ground) { const j = Math.abs(Math.sin(this.ghost * 6)); g.body.position.y = j * 0.35; }
+    g.feet.forEach((f, i) => {
+      const a = w + i * Math.PI; f.position.z = run * Math.sin(a) * 0.3; f.position.y = run * Math.max(0, Math.cos(a)) * 0.2; f.rotation.x = run * Math.sin(a + 0.6) * 0.5;
+      if (!ground) { f.position.y = p.vy > 0 ? -0.04 + i * 0.12 : 0.05 + i * 0.05; f.position.z = i ? 0.12 : -0.14; f.rotation.x = 0.4; } if (p.swing >= 0 || p.glide) { f.position.y = -0.06; f.position.z = Math.sin(this.ghost * 8 + i * 2) * 0.12; }
+    });
+    const by = [0.42, 0.62, 0.42][k], bx = [0.5, 0.42, 0.76][k];
+    g.hands.forEach((q, i) => {
+      const sgn = i ? 1 : -1, a = w + (i ? 0 : Math.PI); q.position.set(sgn * bx, by + idle, 0.1 + run * Math.sin(a) * 0.28);
+      if (!ground) q.position.set(sgn * (bx + 0.1), by + (p.vy > 0 ? 0.22 : 0.42), 0.05); if (p.glide) q.position.set(sgn * (bx + 0.35), 1.15 + Math.sin(this.ghost * 14) * 0.05, 0); if (p.pound === 1) q.position.set(sgn * bx * 0.8, by + 0.62, 0.15);
+      if (p.swing >= 0) q.position.set(sgn * 0.12, 1.5, 0.05); if (s.done && ground) q.position.set(sgn * (bx + 0.05), by + 0.65, 0.1);
+    });
+    if (k === 1 && p.swing >= 0) { const d = this.sim.L.ents[p.swing]; g.arm!.forEach((m, i) => { const ox = x + (i ? 0.13 : -0.13), oy = y + h * 0.62; m.visible = true; m.position.set(ox, oy, 0.12); const dx = d.x - ox, dy = d.y - oy; m.scale.set(1, Math.hypot(dx, dy), 1); m.rotation.z = -Math.atan2(dx, dy); }); g.hands.forEach((q) => (q.visible = false)); } else g.hands.forEach((q) => (q.visible = true));
+    g.eyes.forEach((e) => { e.look(0.25, p.vy > 3 ? 0.5 : p.vy < -5 ? -0.6 : 0); e.scale.y = this.blink > 0 && !s.done ? 0.15 : p.inv > 1 ? 1.25 : 1; });
+    const sp = g.hat.getObjectByName('spin'); if (sp) sp.rotation.y += p.glide || !ground ? 1.9 : 0.35 + Math.abs(p.vx) * 0.12;
+  }
+
+  /** The three heroes and the title, for the front page. */
+  front(on: boolean) {
+    if (this.menu) { this.menu.visible = on; return; } if (!on) return;
+    const g = (this.menu = new THREE.Group()), t = mesh(title('SMOOSH'), clay({ vertexColors: true, alive: true, scale: 0.35, bump: 0.8 })); t.position.set(0, 3.55, 0.4); t.scale.setScalar(1.12); t.name = 'title'; g.add(t);
+    [0, 1, 2].forEach((h) => { const q = hero(h); q.root.position.set([-1.9, 0, 2][h], 0, 0.3); q.root.scale.setScalar(1.35); q.root.name = `h${h}`; q.root.userData.rig = q; g.add(q.root); }); this.scene.add(g);
+  }
+  frontFrame(t: number, dt: number, mx: number, my: number, x: number, hat: number) {
+    const st = Math.floor(t * 12), k = st / 12, g = this.menu!; this.rigs.forEach((q) => { q.root.visible = false; });
+    if (st !== this.tick) {
+      this.tick = st; boil.value.set((st * 0.37) % 1, (st * 0.71) % 1, (st * 0.53) % 1).multiplyScalar(0.35); boilStep.value = st % 60; const y = this.sim.groundTop(x); g.position.set(x, y, 0); (g.getObjectByName('title') as THREE.Mesh).rotation.z = Math.sin(k * 1.1) * 0.02;
+      [0, 1, 2].forEach((h) => { const q = g.getObjectByName(`h${h}`)!, rig = q.userData.rig as Rig; if (q.userData.hat !== hat) { q.userData.hat = hat; rig.hat.clear(); if (hat) rig.hat.add(hatMesh(hat)); } const b = Math.sin(k * 5 + h * 2.1), hop = Math.max(0, Math.sin(k * 1.3 + h * 2)) ** 12; rig.body.scale.set(1 - b * 0.03, 1 + b * 0.05 + hop * 0.12, 1 - b * 0.03); q.position.y = hop * 0.8; q.position.x = [-1.9, 0, 2][h]; q.rotation.y = mx * 0.5; rig.eyes.forEach((e) => { e.look(mx * 1.4 - (h - 1) * 0.4, my); e.scale.y = Math.sin(k * 0.9 + h * 3) > 0.985 ? 0.15 : 1; }); const sp = rig.hat.getObjectByName('spin'); if (sp) sp.rotation.y += 0.7; });
+    }
+    const z = 13.5 * Math.max(1, 1.5 / this.aspect), y = this.sim.groundTop(x); this.cam.position.set(x + mx * 0.8, y + 3.6 + my * 0.3, z); this.cam.lookAt(x, y + 2.15, 0); this.focus = z; this.cx = x; this.cy = y + 2; this.sun.target.position.set(x, y, -1); this.sun.position.set(x - 9, y + 17, 13);
+    for (const v of this.views) v.o.visible = false; this.beads.count = 0; this.particles(dt);
+  }
+  hideMenu() { if (this.menu) this.menu.visible = false; this.cz = 17; }
+}
