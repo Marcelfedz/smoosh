@@ -165,9 +165,9 @@ export function prop(k: string): THREE.BufferGeometry {
       case 'goal': { // a chunky arch with a star on top
         const p: Prim[] = [{ t: 'c', a: [-1.5, 0, 0], b: [-1.5, 2.3, 0], r: 0.38, c: 0x2fb8d9 }, { t: 'c', a: [1.5, 0, 0], b: [1.5, 2.3, 0], r: 0.38, c: 0xff4f8b }];
         const cs = [0x2fb8d9, 0x59c43b, 0xffc531, 0xff7a1f, 0xff4f8b]; for (let i = 0; i < 5; i++) { const a = Math.PI - (i / 5) * Math.PI, b = a - Math.PI / 5; p.push({ t: 'c', a: [Math.cos(a) * 1.5, 2.3 + Math.sin(a) * 1.3, 0], b: [Math.cos(b) * 1.5, 2.3 + Math.sin(b) * 1.3, 0], r: 0.38, c: cs[i], k: 0.04 }); }
-        for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 1.2566; p.push({ t: 'c', a: [0, 4.4, 0.1], b: [Math.cos(a) * 0.7, 4.4 + Math.sin(a) * 0.7, 0.1], r: 0.3, r2: 0.09, c: 0xffd23f, k: i ? 0.08 : 0.02 }); }
         return sculpt(p, 0.085);
       }
+      case 'goalStar': return sculpt([0, 1, 2, 3, 4].map((i): Prim => { const a = Math.PI / 2 + i * 1.2566; return { t: 'c', a: [0, 0, 0], b: [Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0], r: 0.3, r2: 0.09, c: 0xffd23f, k: 0.08 }; }), 0.06);
       case 'tree': return dots([[0.2, 2.75, 0.82, 0.13], [-0.45, 2.35, 0.78, 0.13], [0.62, 2.15, 0.7, 0.13], [-0.75, 1.9, 0.72, 0.12], [0.1, 2.05, 0.85, 0.11]], 0xe5342b, [{ t: 'c', a: [0, 0, 0], b: [0.08, 1.7, 0], r: 0.22, r2: 0.16, c: 0x8a5230 }, { t: 'e', p: [0.05, 2.4, 0], r: [0.95, 0.9, 0.85], c: 0x3fa548, k: 0.08 }, { t: 'e', p: [-0.6, 2.0, 0.2], r: 0.55, c: 0x57bd4c, k: 0.12 }, { t: 'e', p: [0.7, 2.1, 0.15], r: 0.55, c: 0x348f44, k: 0.12 }], 0.1);
       case 'flower': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0.05, 0.6, 0], r: 0.045, c: 0x3fa548 }, ...[0, 1, 2, 3, 4].map((q): Prim => ({ t: 'e', p: [0.05 + Math.cos(q * 1.257) * 0.17, 0.7 + Math.sin(q * 1.257) * 0.17, 0], r: [0.12, 0.12, 0.06], c: 0xffffff, k: 0.02 })), { t: 'e', p: [0.05, 0.7, 0.05], r: 0.1, c: 0xffc531, k: 0.01 }], 0.04);
       case 'bush': return sculpt([{ t: 'e', p: [0, 0.2, 0], r: [0.6, 0.45, 0.4], c: 0x57bd4c }, { t: 'e', p: [0.5, 0.12, 0.05], r: [0.4, 0.32, 0.35], c: 0x3fa548, k: 0.1 }, { t: 'e', p: [-0.5, 0.1, 0.05], r: [0.38, 0.3, 0.33], c: 0x79d15f, k: 0.1 }], 0.075);
@@ -188,15 +188,30 @@ export function prop(k: string): THREE.BufferGeometry {
   });
 }
 
-/** The title, rolled out of clay sausages. */
-export function title(text: string): THREE.BufferGeometry {
+/** Words rolled out of clay sausages, one mesh per letter so each can move. x is the centre of the letter, the word is centred on 0. */
+export function letters(text: string, colors = [0xff7a1f, 0x59c43b, 0xffc531, 0xff4f8b, 0x2fb8d9, 0x7a4fd0]): { g: THREE.BufferGeometry; x: number }[] {
   type S = [number, number][]; const arc = (cx: number, cy: number, rx: number, ry: number, a: number, b: number, n = 9): S => Array.from({ length: n + 1 }, (_, i) => { const t = ((a + ((b - a) * i) / n) * Math.PI) / 180; return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; });
-  const F: Record<string, S[]> = { S: [[...arc(0.5, 1.1, 0.42, 0.38, 40, 270), ...arc(0.5, 0.36, 0.45, 0.38, 90, -140)]], M: [[[0, 0], [0.1, 1.45], [0.6, 0.55], [1.1, 1.45], [1.2, 0]]], O: [arc(0.55, 0.72, 0.52, 0.72, 0, 360, 16)], H: [[[0.05, 0], [0.05, 1.45]], [[0.9, 0], [0.9, 1.45]], [[0.05, 0.72], [0.9, 0.72]]] };
-  const W: Record<string, number> = { S: 1.0, M: 1.2, O: 1.1, H: 0.95 }, cs = [0xff7a1f, 0x59c43b, 0xffc531, 0xff4f8b, 0x2fb8d9, 0x7a4fd0], out: THREE.BufferGeometry[] = [];
-  let x = 0; const r = rng(3);
+  const F: Record<string, S[]> = { S: [[...arc(0.5, 1.1, 0.42, 0.38, 40, 270), ...arc(0.5, 0.36, 0.45, 0.38, 90, -140)]], M: [[[0, 0], [0.1, 1.45], [0.6, 0.55], [1.1, 1.45], [1.2, 0]]], O: [arc(0.55, 0.72, 0.52, 0.72, 0, 360, 16)], H: [[[0.05, 0], [0.05, 1.45]], [[0.9, 0], [0.9, 1.45]], [[0.05, 0.72], [0.9, 0.72]]],
+    E: [[[0.85, 0], [0.08, 0], [0.08, 1.45], [0.85, 1.45]], [[0.08, 0.74], [0.7, 0.74]]], D: [[[0.08, 0], [0.08, 1.45], ...arc(0.3, 0.72, 0.62, 0.73, 80, -80), [0.08, 0]]], '!': [[[0.05, 0.62], [0.05, 1.5]], [[0.05, 0], [0.05, 0.02]]] };
+  const W: Record<string, number> = { S: 1.0, M: 1.2, O: 1.1, H: 0.95, E: 0.9, D: 1.0, '!': 0.1 }, out: { g: THREE.BufferGeometry; x: number }[] = [], r = rng(3);
+  let x = 0;
   [...text].forEach((ch, i) => {
-    const p: Prim[] = []; for (const s of F[ch]) for (let j = 0; j + 1 < s.length; j++) p.push({ t: 'c', a: [s[j][0], s[j][1], 0], b: [s[j + 1][0], s[j + 1][1], 0], r: 0.24, c: cs[i % 6], k: 0.03 });
-    out.push(sculpt(p, 0.06).translate(-W[ch] / 2, -0.7, 0).rotateZ((r() - 0.5) * 0.22).translate(x + W[ch] / 2, (r() - 0.5) * 0.18, 0)); x += W[ch] + 0.62;
+    const c = colors[i % colors.length], tilt = (r() - 0.5) * 0.22, lift = (r() - 0.5) * 0.18;
+    const g = once(`letter${ch}${c}${i}`, () => { const p: Prim[] = []; for (const s of F[ch]) for (let j = 0; j + 1 < s.length; j++) p.push({ t: 'c', a: [s[j][0], s[j][1], 0], b: [s[j + 1][0], s[j + 1][1], 0], r: 0.24, c, k: 0.03 }); return sculpt(p, 0.06).translate(-W[ch] / 2, -0.7, 0).rotateZ(tilt).translate(0, lift, 0); });
+    out.push({ g, x: x + W[ch] / 2 }); x += W[ch] + 0.62;
   });
-  return mergeGeometries(out)!.translate(-(x - 0.62) / 2, 0, 0);
+  for (const o of out) o.x -= (x - 0.62) / 2;
+  return out;
+}
+export function title(text: string): THREE.BufferGeometry { return mergeGeometries(letters(text).map((l) => l.g.clone().translate(l.x, 0, 0)))!; }
+
+/** A dance for winners. t in seconds, i sets who jumps when. Returns how high the figure is off the ground. */
+export function cheer(g: Rig, t: number, i: number): number {
+  const k = Math.floor(t * 12) / 12, beat = k * 1.9 + i * 0.36, j = Math.abs(Math.sin(beat * Math.PI)), sy = 0.86 + j * 0.24, spin = Math.max(0, (((k + i * 0.55) % 3.3) - 2.6) / 0.7);
+  const b = g.height < 1 ? [0.5, 0.42] : g.height > 1.3 ? [0.42, 0.62] : [0.76, 0.42];
+  g.body.scale.set(1 / Math.sqrt(sy), sy, 1 / Math.sqrt(sy)); g.body.rotation.set(0, 0, Math.sin(beat * Math.PI) * 0.14); g.body.position.y = 0; g.root.rotation.set(0, Math.sin(k * 2 + i) * 0.35 + spin * Math.PI * 2, 0);
+  g.hands.forEach((q, n) => { const s = n ? 1 : -1; q.visible = true; q.position.set(s * (b[0] + 0.06), b[1] + 0.5 + j * 0.22 + (n ? 0.1 : 0) * Math.sin(k * 9), 0.12); });
+  g.feet.forEach((f, n) => { f.position.y = j > 0.3 ? -0.05 + n * 0.06 : 0; f.position.z = j > 0.3 ? (n ? 0.12 : -0.1) : 0; f.rotation.x = j * 0.4; });
+  g.eyes.forEach((e) => { e.look(Math.sin(k * 2 + i) * 0.4, 0.35); e.scale.y = j < 0.12 ? 0.3 : 1.08; });
+  return j * 0.62;
 }

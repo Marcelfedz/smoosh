@@ -37,7 +37,7 @@ let quality = 1;
 const resize = () => { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, 1.5, 1920 / w) * quality; renderer.setPixelRatio(k); renderer.setSize(w, h, false); post.size(Math.round(w * k), Math.round(h * k)); stage.aspect = stage.cam.aspect = w / h; stage.cam.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
-let mode: 'front' | 'play' | 'pause' | 'end' = 'front', level = 0, sim: Sim, st: State, prev = { x: 0, y: 0 }, acc = 0, clock = 0, frontT = 0, slow = 0, endAt = 0;
+let mode: 'front' | 'play' | 'pause' | 'end' = 'front', level = 0, sim: Sim, st: State, prev = { x: 0, y: 0 }, acc = 0, clock = 0, frontT = 0, slow = 0;
 
 // ---- input
 const held = new Set<string>(); let pick = -1; const touch = { l: false, r: false, j: false, d: false };
@@ -110,10 +110,18 @@ function toastMsg(t: string) { ui.querySelector('.toast')?.remove(); const d = d
 function pause() { if (mode !== 'play') return; mode = 'pause'; snd.pauseAudio(true); sheet(`<div class="panel s"><h2>Paused</h2><div class="row"><button class="b big" id="re" data-f>Keep going</button></div><div class="row"><button class="b" id="cp">Last flag</button><button class="b" id="ag">Restart</button><button class="b" id="qt">Quit</button></div></div>`); on('#re', resume); on('#cp', () => { resume(); sim.respawn(st); }); on('#ag', () => { resume(); start(level); }); on('#qt', () => { resume(); front(); }); }
 function resume() { ui.querySelector('.sheet')?.remove(); mode = 'play'; held.clear(); snd.pauseAudio(false); }
 function finish() {
-  mode = 'end'; const was = save.done[level], first = !was; if (!route) { save.done[level] = { eyes: (was?.eyes ?? 0) | st.eyes, time: Math.min(was?.time ?? 1e9, st.t) }; save.beads += st.beads; save.heroes |= st.heroes; keep(); }
-  const last = level === LEVELS.length - 1;
-  sheet(`<div class="panel s"><h2>${last ? 'You flattened the Rolling Pin!' : 'Level done!'}</h2><div class="stats"><span><b>${mmss(st.t)}</b>${!first && st.t < was!.time ? 'new best' : 'time'}</span><span><b>+${st.beads}</b>beads</span><span><b>${[0, 1, 2].filter((i) => st.eyes & (1 << i)).length}/3</b>eyes</span></div><div class="row">${last ? '' : '<button class="b big" id="nx" data-f>Next level</button>'}</div><div class="row"><button class="b" id="ag" ${last ? 'data-f' : ''}>Again</button><button class="b" id="mp">Levels</button><button class="b" id="qt">Home</button></div></div>`);
-  if (!last) on('#nx', () => start(level + 1)); on('#ag', () => start(level)); on('#mp', maps); on('#qt', front);
+  mode = 'end'; stage.results = true; const was = save.done[level], best = was && st.t < was.time; if (!route) { save.done[level] = { eyes: (was?.eyes ?? 0) | st.eyes, time: Math.min(was?.time ?? 1e9, st.t) }; save.beads += st.beads; save.heroes |= st.heroes; keep(); }
+  const last = level === LEVELS.length - 1, n = [0, 1, 2].filter((i) => st.eyes & (1 << i)).length;
+  sheet(`<div class="panel tally"><h2>${last ? 'Rolling Pin flattened!' : `Level ${level + 1} done!`}</h2><div class="stats"><span><b id="r-t">0:00</b>${best ? 'new best!' : 'time'}</span><span><b id="r-b">+0</b>beads</span><span><b class="ey big">${'<i></i>'.repeat(3)}</b>${n === 3 ? 'all eyes!' : 'hidden eyes'}</span></div><div class="row"><button class="b" id="ag">Again</button><button class="b big" id="nx" data-f>Continue</button></div></div>`);
+  ui.querySelector('.sheet')!.classList.add('low'); on('#nx', () => (last ? front() : start(level + 1))); on('#ag', () => start(level));
+  // Count up, then stamp the eyes one by one.
+  const t0 = performance.now(), time = st.t, beads = st.beads, got = st.eyes, el = $('#r-t'), be = $('#r-b'), dots = [...ui.querySelectorAll('.ey.big i')]; let tick = -1, stamped = 0;
+  const count = () => {
+    if (!el.isConnected) return; const u = Math.min(1, (performance.now() - t0) / 900), k = 1 - (1 - u) ** 2; el.textContent = mmss(time * k); be.textContent = `+${Math.round(beads * k)}`;
+    const q = Math.floor(u * 9); if (q !== tick) { tick = q; if (u < 1) snd.sfx('stat', q); }
+    while (stamped < 3 && performance.now() - t0 > 1050 + stamped * 260) { if (got & (1 << stamped)) { dots[stamped].classList.add('on'); snd.sfx('stamp'); } stamped++; }
+    if (stamped < 3) requestAnimationFrame(count);
+  }; count();
 }
 
 // ---- loop
@@ -121,8 +129,8 @@ function step() {
   read(); prev = { x: st.p.x, y: st.p.y }; sim.step(st, inp);
   if (!sim.ev.length) return;
   for (const e of sim.ev) {
-    snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
-    if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'goal') { snd.tension(false); endAt = st.t; }
+    if (e.k !== 'goal') snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
+    if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
     if (e.k === 'respawn' && sim.L.ents.some((d) => d.k === 'chaser')) snd.tension(false);
   }
   stage.events(sim.ev, st); sim.ev.length = 0;
@@ -132,7 +140,7 @@ function frame(now: number) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, Math.max(0.001, (now - clock) / 1000)); clock = now; readPad();
   if (mode === 'play' || mode === 'end') {
     if (slow > 0) slow -= dt; else if (!manual) { acc = Math.min(acc + dt, 0.1); while (acc >= DT) { acc -= DT; step(); } }
-    if (mode === 'play') { hudFrame(); if (st.done > 1.7) finish(); }
+    if (mode === 'play') { hudFrame(); if (st.done > (inp.jump && st.done > 1.2 && !route ? 1.2 : 3.4)) finish(); }
     stage.frame(st, prev, manual ? 1 : acc / DT, dt);
   } else if (mode === 'front') { frontT += dt; stage.frontFrame(frontT, dt, mx, my, 9, save.hat); }
   if (mode !== 'pause') draw();
@@ -141,7 +149,6 @@ function frame(now: number) {
 }
 function draw() { renderer.info.reset(); post.render(stage.scene, stage.cam, stage.focus, 3.2, stage.world.look.exposure, Math.floor(clock / 83)); }
 let manual = false;
-void endAt;
 
 const boot = performance.now(); if (Q.has('bot')) console.log(`build engine: ${Math.round(boot)} ms after navigation`);
 front(); if (Q.has('bot')) { console.log(`build front: ${Math.round(performance.now() - boot)} ms`); stage.frontFrame(0, 0.1, 0, 0, 9, 0); draw(); renderer.getContext().finish(); console.log(`build first frame at ${Math.round(performance.now())} ms`); }
