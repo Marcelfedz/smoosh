@@ -1,0 +1,587 @@
+/**
+ * The whole game as a deterministic 60 Hz simulation: no rendering, no clock, no randomness.
+ * That is what lets scripts/solve.mjs prove every level can be finished.
+ */
+export const DT = 1 / 60;
+
+export interface Input { x: number; jump: boolean; down: boolean; pick: number }
+export interface Ground { x0: number; x1: number; ys: number[] }
+export interface Box { x: number; y: number; w: number; h: number; one?: boolean }
+export type Kind =
+  | 'mover' | 'faller' | 'crack' | 'lump' | 'gate' | 'button' | 'bounce' | 'spikes' | 'burner' | 'cutter' | 'peg' | 'steam' | 'seesaw'
+  | 'bead' | 'eye' | 'check' | 'pick' | 'goal' | 'hint'
+  | 'slug' | 'egg' | 'buzz' | 'urchin' | 'moth' | 'fork'
+  | 'gulpo' | 'toaster' | 'pin' | 'toast' | 'wave' | 'chaser';
+export interface Ent {
+  k: Kind; x: number; y: number;
+  w?: number; h?: number; dx?: number; dy?: number; per?: number; ph?: number; on?: number;
+  a?: number; b?: number; v?: number; id?: number; n?: number; heavy?: boolean; text?: string;
+}
+export interface Level {
+  name: string; world: 0 | 1 | 2 | 3; heroes: number[]; start: [number, number];
+  grounds: Ground[]; boxes: Box[]; ents: Ent[]; end: number; par: number;
+}
+
+export const HEROES = [
+  { name: 'Bop', hw: 0.4, h: 0.9, run: 8, acc: 62, jump: 15 },
+  { name: 'Noodle', hw: 0.34, h: 1.5, run: 6.8, acc: 48, jump: 17 },
+  { name: 'Thud', hw: 0.6, h: 1.15, run: 5.6, acc: 36, jump: 12.6 },
+] as const;
+
+export interface Player {
+  x: number; y: number; vx: number; vy: number; hero: number; face: number; on: number; // on: -2 air, -1 static, >=0 entity
+  coy: number; buf: number; dj: number; glide: number; pound: number; swing: number; ang: number; angv: number; cd: number;
+  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number;
+}
+export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array; gates: number; heroes: number; beads: number; eyes: number; falls: number; done: number }
+
+// Per-entity mutable slots.
+export const N = 8, X = 0, Y = 1, VX = 2, VY = 3, A = 4, T = 5, S = 6, HP = 7;
+const SOLID: Kind[] = ['mover', 'faller', 'crack', 'lump', 'gate', 'seesaw', 'toaster'];
+const FOES: Kind[] = ['slug', 'egg', 'buzz', 'urchin', 'moth'];
+export const FOE_SIZE: Partial<Record<Kind, [number, number]>> = { slug: [0.55, 0.75], egg: [0.42, 0.95], buzz: [0.5, 0.75], urchin: [0.6, 0.85], moth: [0.5, 0.8] };
+export const GULPO = [1.5, 2.1], TOASTER = [1.7, 2.7], PIN = [1.9, 1.8];
+
+const clamp = (v: number, a: number, b: number) => (v < a ? a : v > b ? b : v);
+const toward = (v: number, to: number, d: number) => (v < to ? Math.min(v + d, to) : Math.max(v - d, to));
+
+/** Height of a ground piece at x: control heights evenly spaced, eased between them. */
+export function gy(g: Ground, x: number): number {
+  const n = g.ys.length - 1;
+  if (n < 1) return g.ys[0];
+  const f = clamp((x - g.x0) / (g.x1 - g.x0), 0, 1) * n, i = Math.min(n - 1, Math.floor(f)), u = f - i;
+  return g.ys[i] + (g.ys[i + 1] - g.ys[i]) * (u * u * (3 - 2 * u));
+}
+
+type Rect = { x: number; y: number; w: number; h: number; one: boolean };
+
+export class Sim {
+  L: Level;
+  ev: { k: string; x: number; y: number; v: number }[] = [];
+  solids: number[] = []; active: number[] = []; items: number[] = [];
+  killLine: Float64Array;
+  /** The solver turns this off: beads never change what is reachable. */
+  collect = true;
+  private r: Rect = { x: 0, y: 0, w: 0, h: 0, one: false };
+
+  constructor(L: Level) {
+    this.L = L;
+    L.ents.forEach((e, i) => {
+      if (SOLID.includes(e.k)) this.solids.push(i);
+      if (e.k === 'bead' || e.k === 'eye') this.items.push(i);
+      else if (e.k !== 'mover' && e.k !== 'hint') this.active.push(i);
+    });
+    this.killLine = new Float64Array(Math.ceil(L.end) + 40);
+    for (let x = 0; x < this.killLine.length; x++) {
+      let m = Infinity;
+      for (const g of L.grounds) if (g.x1 > x - 14 && g.x0 < x + 14) m = Math.min(m, ...g.ys);
+      this.killLine[x] = (m === Infinity ? 0 : m) - 6;
+    }
+  }
+
+  init(heroes?: number): State {
+    const L = this.L, e = new Float64Array(L.ents.length * N);
+    L.ents.forEach((d, i) => this.resetEnt(e, i, d));
+    const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
+    return {
+      t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0 },
+    };
+  }
+  clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
+
+  private resetEnt(e: Float64Array, i: number, d: Ent) {
+    const o = i * N;
+    e.fill(0, o, o + N);
+    e[o + X] = d.x; e[o + Y] = d.y; e[o + A] = 1; e[o + VX] = d.v ?? 0;
+    if (d.k === 'slug' || d.k === 'urchin') e[o + VX] = -(d.v ?? (d.k === 'slug' ? 1.6 : 1.1));
+    if (d.k === 'egg') e[o + VX] = -1;
+    if (d.k === 'toast' || d.k === 'wave') e[o + A] = 0;
+    if (d.k === 'gulpo' || d.k === 'toaster') e[o + HP] = 3;
+    if (d.k === 'pin') e[o + HP] = 5;
+    if (d.k === 'lump') e[o + HP] = d.n ?? 1;
+  }
+
+  static moverPos(d: Ent, t: number): [number, number] {
+    const u = 0.5 - 0.5 * Math.cos(2 * Math.PI * (t / (d.per ?? 4) + (d.ph ?? 0)));
+    return [d.x + (d.dx ?? 0) * u, d.y + (d.dy ?? 0) * u];
+  }
+  /** Cookie cutters swing on a string: pivot at x,y; w is the string length, a the half-angle. */
+  static cutterPos(d: Ent, t: number): [number, number] {
+    const g = (d.a ?? 1) * Math.sin(2 * Math.PI * (t / (d.per ?? 2.4) + (d.ph ?? 0)));
+    return [d.x + Math.sin(g) * (d.w ?? 3), d.y - Math.cos(g) * (d.w ?? 3)];
+  }
+  static burnerOn(d: Ent, t: number): number { // 0 off, 1 about to light, 2 on
+    const per = d.per ?? 3, u = (((t / per + (d.ph ?? 0)) % 1) + 1) % 1 * per, on = d.on ?? 1.2;
+    return u < on ? 2 : u > per - 0.6 ? 1 : 0;
+  }
+
+  groundTop(x: number, yMax = Infinity): number {
+    let m = -Infinity;
+    for (const g of this.L.grounds) if (x >= g.x0 && x <= g.x1) { const y = gy(g, x); if (y > m && y <= yMax) m = y; }
+    return m;
+  }
+
+  private rect(s: State, i: number): Rect | null {
+    const d = this.L.ents[i], o = i * N, e = s.e, r = this.r;
+    r.one = false;
+    switch (d.k) {
+      case 'mover': { const u = 0.5 - 0.5 * Math.cos(2 * Math.PI * (s.t / (d.per ?? 4) + (d.ph ?? 0))); r.x = d.x + (d.dx ?? 0) * u; r.y = d.y + (d.dy ?? 0) * u - 0.5; r.w = d.w ?? 3; r.h = 0.5; r.one = true; return r; }
+      case 'faller': if (e[o + S] === 2) return null; r.x = d.x; r.y = e[o + Y] - 0.45; r.w = d.w ?? 2; r.h = 0.45; r.one = true; return r;
+      case 'crack': case 'lump': if (!e[o + A]) return null; r.x = d.x; r.y = d.y; r.w = d.w ?? 1; r.h = d.h ?? 1; return r;
+      case 'gate': if (e[o + S] > 0.7) return null; r.x = d.x; r.y = d.y; r.w = d.w ?? 1; r.h = d.h ?? 4; return r;
+      case 'toaster': if (e[o + S] === 5) return null; r.x = d.x - TOASTER[0]; r.y = d.y; r.w = TOASTER[0] * 2; r.h = TOASTER[1]; return r;
+    }
+    return null;
+  }
+
+  step(s: State, inp: Input) {
+    const p = s.p, L = this.L;
+    s.t += DT;
+    if (s.done) { s.done += DT; p.vx = toward(p.vx, 0, 40 * DT); p.vy -= 40 * DT; p.x += p.vx * DT; this.moveY(s, p.y); this.edges(p, inp); return; }
+    if (p.dead > 0) { p.dead -= DT; if (p.dead <= 0) this.respawn(s); this.edges(p, inp); return; }
+
+    const jumpEdge = inp.jump && !p.pj, downEdge = inp.down && !p.pd;
+    p.inv = Math.max(0, p.inv - DT); p.lock = Math.max(0, p.lock - DT); p.cd = Math.max(0, p.cd - DT); p.morph = Math.max(0, p.morph - DT);
+    p.buf = jumpEdge ? 0.12 : Math.max(0, p.buf - DT);
+
+    // Ride whatever we stand on.
+    if (p.on >= 0 && L.ents[p.on].k === 'mover') {
+      const [ax, ay] = Sim.moverPos(L.ents[p.on], s.t - DT), [bx, by] = Sim.moverPos(L.ents[p.on], s.t);
+      p.x += bx - ax; p.y += by - ay;
+    }
+    if (inp.pick >= 0 && inp.pick !== p.hero && s.heroes & (1 << inp.pick)) this.morph(s, inp.pick);
+    const H = HEROES[p.hero];
+
+    if (p.swing >= 0) this.swing(s, inp, jumpEdge);
+    else {
+      const ix = p.lock > 0 ? 0 : clamp(inp.x, -1, 1);
+      if (ix) p.face = Math.sign(ix);
+      const ground = p.on !== -2;
+      if (p.pound !== 1) {
+        const acc = H.acc * (ground ? 1 : 0.72) * (ix && Math.sign(ix) !== Math.sign(p.vx) ? 1.5 : 1);
+        p.vx = toward(p.vx, ix * H.run, (ix ? acc : p.lock > 0 ? 6 : ground ? 58 : 22) * DT);
+      } else p.vx = toward(p.vx, ix * 2, 60 * DT);
+
+      p.coy = ground ? 0.1 : Math.max(0, p.coy - DT);
+      if (ground) p.dj = 1;
+      if (p.buf > 0 && p.coy > 0) { p.vy = H.jump; p.on = -2; p.coy = 0; p.buf = 0; this.emit('jump', p.x, p.y, p.hero); }
+      else if (jumpEdge && p.hero === 0 && p.dj && !ground) { p.vy = 13; p.dj = 0; p.buf = 0; this.emit('djump', p.x, p.y, 0); }
+
+      if (p.hero === 2 && downEdge && !p.pound) {
+        if (ground) { p.vy = 8.5; p.on = -2; p.coy = 0; p.pound = 2; } else { p.pound = 1; p.vy = 2; this.emit('windup', p.x, p.y, 0); }
+      }
+      if (p.pound === 2 && p.vy <= 0) { p.pound = 1; this.emit('windup', p.x, p.y, 0); }
+
+      // Gravity: floaty while the button is held, heavy once it is let go.
+      const rising = p.vy > 0;
+      p.vy -= (p.pound === 1 ? 130 : rising ? (inp.jump || p.pound === 2 || p.lock > 0 ? 42 : 84) : 52) * DT;
+      p.vy = Math.max(p.vy, p.pound === 1 ? -28 : -21);
+      const g0 = p.glide;
+      p.glide = p.hero === 1 && !ground && inp.jump && p.vy < 0.5 ? 1 : 0;
+      if (p.glide) {
+        let lift = false;
+        for (const i of this.active) { const d = L.ents[i]; if (d.k === 'steam' && Math.abs(p.x - d.x) < (d.w ?? 2) / 2 && p.y > d.y - 0.5 && p.y < d.y + (d.h ?? 6)) lift = true; }
+        p.vy = lift ? Math.min(6.5, Math.max(p.vy, -2.4) + 105 * DT) : Math.max(p.vy, -2.4);
+        if (lift) p.glide = 2;
+        if (!g0) this.emit('glide', p.x, p.y, 0);
+      } else if (g0 === 2 && inp.jump && p.hero === 1 && p.vy > 0) p.glide = 1;
+      if (p.hero === 1 && inp.jump && p.vy >= 0.5 && g0) { // still inside a steam column while rising
+        for (const i of this.active) { const d = L.ents[i]; if (d.k === 'steam' && Math.abs(p.x - d.x) < (d.w ?? 2) / 2 && p.y > d.y - 0.5 && p.y < d.y + (d.h ?? 6)) { p.vy = Math.min(6.5, p.vy + 105 * DT); p.glide = 2; } }
+      }
+
+      const py = p.y;
+      p.x += p.vx * DT;
+      this.moveX(s);
+      this.moveY(s, py);
+      if (p.hero === 1 && p.on === -2 && p.cd <= 0) {
+        const hx = p.x, hy = p.y + H.h;
+        for (const i of this.active) {
+          const d = L.ents[i];
+          if (d.k === 'peg' && Math.hypot(hx - d.x, hy - d.y) < 1.75) {
+            p.swing = i; p.ang = clamp(Math.atan2(hx - d.x, d.y - hy), -1.2, 1.2); p.angv = clamp((p.vx * Math.cos(p.ang) + p.vy * Math.sin(p.ang)) / 1.9, -4.5, 4.5); p.glide = 0;
+            this.emit('grab', d.x, d.y, 0); break;
+          }
+        }
+      }
+    }
+
+    this.entities(s);
+    if (p.dead <= 0 && p.y < this.killLine[clamp(Math.round(p.x), 0, this.killLine.length - 1)]) { this.emit('fall', p.x, p.y, 0); this.kill(s, 0.7); }
+    this.edges(p, inp);
+  }
+  private edges(p: Player, i: Input) { p.pj = i.jump ? 1 : 0; p.pd = i.down ? 1 : 0; }
+  private emit(k: string, x: number, y: number, v: number) { if (this.collect) this.ev.push({ k, x, y, v }); }
+
+  private morph(s: State, to: number) {
+    const p = s.p, h = HEROES[to];
+    // Needs head room: Bop cannot turn into Noodle inside a tunnel.
+    if (this.blocked(s, p.x, p.y + 0.05, h.hw * 0.9, h.h - 0.08)) { this.emit('nope', p.x, p.y, to); return; }
+    if (p.swing >= 0) { p.swing = -1; p.cd = 0.4; }
+    p.hero = to; p.morph = 0.28; p.pound = 0; p.glide = 0;
+    this.emit('morph', p.x, p.y, to);
+  }
+  private blocked(s: State, x: number, y: number, hw: number, h: number): boolean {
+    for (const b of this.L.boxes) if (!b.one && x + hw > b.x && x - hw < b.x + b.w && y + h > b.y && y < b.y + b.h) return true;
+    for (const i of this.solids) { const r = this.rect(s, i); if (r && !r.one && x + hw > r.x && x - hw < r.x + r.w && y + h > r.y && y < r.y + r.h) return true; }
+    return false;
+  }
+
+  private swing(s: State, inp: Input, jumpEdge: boolean) {
+    const p = s.p, d = this.L.ents[p.swing], R = 1.9, H = HEROES[1];
+    if (inp.x) p.face = Math.sign(inp.x);
+    p.angv += (-14 * Math.sin(p.ang) + inp.x * 7 * Math.cos(p.ang)) * DT; p.angv *= 1 - 0.25 * DT;
+    p.ang += p.angv * DT;
+    if (Math.abs(p.ang) > 1.35) { p.ang = Math.sign(p.ang) * 1.35; p.angv = 0; }
+    p.x = d.x + R * Math.sin(p.ang); p.y = d.y - R * Math.cos(p.ang) - H.h;
+    p.vx = p.angv * R * Math.cos(p.ang); p.vy = p.angv * R * Math.sin(p.ang); p.on = -2; p.coy = 0;
+    if (jumpEdge) { p.vx = clamp(p.vx * 1.25, -11, 11); p.vy = Math.max(p.vy, 0) * 0.5 + 12.5; p.swing = -1; p.cd = 0.45; p.buf = 0; this.emit('jump', p.x, p.y, 1); }
+    else if (inp.down) { p.swing = -1; p.cd = 0.45; }
+  }
+
+  private moveX(s: State) {
+    const p = s.p, H = HEROES[p.hero], hw = H.hw;
+    for (const g of this.L.grounds) {
+      if (p.x + hw <= g.x0 || p.x - hw >= g.x1) continue;
+      if (p.x < g.x0) { if (p.y < g.ys[0] - 0.35) { p.x = g.x0 - hw; if (p.vx > 0) p.vx = 0; } }
+      else if (p.x > g.x1) { if (p.y < g.ys[g.ys.length - 1] - 0.35) { p.x = g.x1 + hw; if (p.vx < 0) p.vx = 0; } }
+      else {
+        const top = gy(g, p.x);
+        if (p.y < top - 0.45) { // inside: leave by the nearest side, or by the top if that is closer
+          const l = p.x - g.x0, r = g.x1 - p.x;
+          if (Math.min(l, r) < top - p.y && Math.min(l, r) < 1.2) p.x = l < r ? g.x0 - hw : g.x1 + hw; else p.y = top;
+        }
+      }
+    }
+    const solve = (x: number, y: number, w: number, h: number, i: number) => {
+      if (p.x + hw <= x || p.x - hw >= x + w || p.y + H.h <= y + 0.02 || p.y >= y + h - 0.02) return;
+      if (y + h - p.y < 0.3 && p.vy <= 0) return;
+      // A head clipping a corner while jumping is a ceiling, not a wall.
+      if (p.vy > 0 && p.y + H.h - y < 0.3) return;
+      const d = i >= 0 ? this.L.ents[i] : null;
+      if (d && d.k === 'crack' && p.hero === 2 && Math.abs(p.vx) > 3.6) { this.smash(s, i); p.vx *= 0.7; return; }
+      if (p.x < x + w / 2) { p.x = x - hw; if (p.vx > 0) p.vx = 0; } else { p.x = x + w + hw; if (p.vx < 0) p.vx = 0; }
+    };
+    for (const b of this.L.boxes) if (!b.one) solve(b.x, b.y, b.w, b.h, -1);
+    for (const i of this.solids) { const r = this.rect(s, i); if (r && !r.one) solve(r.x, r.y, r.w, r.h, i); }
+    if (p.x < 0.5) { p.x = 0.5; p.vx = Math.max(0, p.vx); }
+    if (p.x > this.L.end - 1.5) { p.x = this.L.end - 1.5; p.vx = Math.min(0, p.vx); }
+  }
+
+  private smash(s: State, i: number) { const d = this.L.ents[i]; s.e[i * N + A] = 0; this.emit('smash', d.x + (d.w ?? 1) / 2, d.y + (d.h ?? 1) / 2, i); }
+
+  private moveY(s: State, py: number) {
+    const p = s.p, H = HEROES[p.hero], hw = H.hw, was = p.on, vy0 = p.vy;
+    p.y += p.vy * DT;
+    if (p.vy > 0) {
+      const head = (x: number, y: number, w: number, i: number) => {
+        if (p.x + hw - 0.06 <= x || p.x - hw + 0.06 >= x + w || p.y + H.h <= y || py + H.h > y + 0.32) return;
+        p.y = y - H.h; p.vy = 0;
+        if (i >= 0 && this.L.ents[i].k === 'lump') {
+          const o = i * N;
+          if (s.e[o + HP] > 0) { s.e[o + HP]--; s.e[o + T] = 0.25; s.beads++; this.emit('lump', x + w / 2, y + 1, s.e[o + HP]); } else this.emit('bonk', p.x, y, 0);
+        } else this.emit('bonk', p.x, y, 0);
+      };
+      for (const b of this.L.boxes) if (!b.one) head(b.x, b.y, b.w, -1);
+      for (const i of this.solids) { const r = this.rect(s, i); if (r && !r.one) head(r.x, r.y, r.w, i); }
+      p.on = -2; return;
+    }
+    let best = -Infinity, ref = -2;
+    const reach = was !== -2 && p.pound !== 1 ? 0.28 : 0; // hug slopes
+    const sup = hw * 0.75;
+    for (const g of this.L.grounds) {
+      if (p.x + sup <= g.x0 || p.x - sup >= g.x1) continue;
+      const top = gy(g, clamp(p.x, g.x0, g.x1));
+      if (p.y - reach <= top && py >= top - 0.45 && top > best) { best = top; ref = -1; }
+    }
+    const land = (x: number, top: number, w: number, tol: number, i: number) => {
+      if (p.x + sup <= x || p.x - sup >= x + w) return;
+      if (p.y - reach <= top && py >= top - tol && top > best) { best = top; ref = i; }
+    };
+    for (const b of this.L.boxes) land(b.x, b.y + b.h, b.w, b.one ? 0.2 : 0.32, -1);
+    for (const i of this.solids) {
+      const d = this.L.ents[i];
+      if (d.k === 'seesaw') {
+        const half = (d.w ?? 6) / 2, u = p.x - d.x;
+        if (Math.abs(u) < half) { const top = d.y + Math.tan(s.e[i * N + X]) * u; if (p.y - reach - 0.12 <= top && py >= top - 0.5 && top > best) { best = top; ref = i; } }
+        continue;
+      }
+      const r = this.rect(s, i); if (r) land(r.x, r.y + r.h, r.w, r.one ? 0.22 : 0.32, i);
+    }
+    if (ref === -2) { p.on = -2; return; }
+    if (ref >= 0) {
+      const d = this.L.ents[ref];
+      if (d.k === 'crack' && p.pound === 1) { this.smash(s, ref); p.vy = Math.max(p.vy, -20); p.on = -2; return; }
+      if (d.k === 'toaster') { this.toasterTop(s, ref); return; }
+    }
+    p.y = best; p.vy = 0; p.on = ref;
+    if (was === -2) this.emit(p.pound === 1 ? 'pound' : 'land', p.x, p.y, -vy0);
+    if (p.pound === 1) { this.quake(s); p.lock = 0.12; p.vx = 0; }
+    p.pound = 0;
+  }
+
+  /** Thud's landing: flattens anything standing close by. */
+  private quake(s: State) {
+    const p = s.p;
+    for (const i of this.active) {
+      const k = this.L.ents[i].k, o = i * N;
+      if (FOES.includes(k) && s.e[o + A] && Math.abs(s.e[o + X] - p.x) < 2.6 && Math.abs(s.e[o + Y] - p.y) < 1.2) this.squash(s, i);
+    }
+  }
+  private squash(s: State, i: number) { const o = i * N; s.e[o + A] = 0; s.e[o + T] = 0; s.beads++; this.emit('squash', s.e[o + X], s.e[o + Y], i); }
+
+  hurt(s: State, fromX: number) {
+    const p = s.p;
+    if (p.inv > 0 || p.dead > 0 || s.done) return;
+    p.hp--; p.swing = -1; p.pound = 0; p.glide = 0;
+    this.emit('hurt', p.x, p.y, p.hp);
+    if (p.hp <= 0) { this.kill(s, 1); return; }
+    p.inv = 1.5; p.lock = 0.22; p.vx = (p.x < fromX ? -1 : 1) * 6; p.vy = 9; p.on = -2; p.coy = 0;
+  }
+  private kill(s: State, wait: number) { const p = s.p; if (p.hp > 0) p.hp--; p.dead = wait; p.swing = -1; s.falls++; }
+  respawn(s: State) {
+    const p = s.p, L = this.L, out = p.hp <= 0;
+    if (out) p.hp = 3;
+    if (p.cp >= 0) { p.x = L.ents[p.cp].x; p.y = L.ents[p.cp].y + 0.02; } else [p.x, p.y] = L.start;
+    p.vx = p.vy = 0; p.on = -2; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
+    L.ents.forEach((d, i) => {
+      if (d.k === 'chaser' || d.k === 'fork' || d.k === 'faller' || d.k === 'toast' || d.k === 'wave') this.resetEnt(s.e, i, d);
+      if (out && (d.k === 'gulpo' || d.k === 'pin' || d.k === 'toaster') && s.e[i * N + S] !== 5) this.resetEnt(s.e, i, d);
+      // A foe camping on the checkpoint would be unfair.
+      if (FOES.includes(d.k) && s.e[i * N + A] && Math.abs(s.e[i * N + X] - p.x) < 3) this.resetEnt(s.e, i, d);
+    });
+    this.emit('respawn', p.x, p.y, out ? 1 : 0);
+  }
+
+  private touch(p: Player, x: number, y: number, hw: number, h: number) { const H = HEROES[p.hero]; return Math.abs(p.x - x) < hw + H.hw * 0.85 && p.y < y + h && p.y + H.h > y; }
+  private bounceOff(p: Player, held: number) { p.vy = held ? 15.5 : 11; p.on = -2; p.dj = 1; p.coy = 0; p.pound = 0; }
+
+  private entities(s: State) {
+    const p = s.p, L = this.L, e = s.e, H = HEROES[p.hero];
+    if (this.collect || s.eyes !== 7) for (const i of this.items) {
+      if (s.got[i]) continue;
+      const d = L.ents[i];
+      if (Math.abs(d.x - p.x) > 1 || !this.touch(p, d.x, d.y - 0.35, 0.35, 0.7)) continue;
+      if (d.k === 'eye') { if (s.eyes & (1 << d.id!)) continue; s.eyes |= 1 << d.id!; if (this.collect) s.got[i] = 1; this.emit('eye', d.x, d.y, d.id!); }
+      else if (this.collect) { s.got[i] = 1; s.beads++; this.emit('bead', d.x, d.y, i); }
+    }
+    for (const i of this.active) {
+      const d = L.ents[i], o = i * N;
+      const far = Math.abs((d.k === 'chaser' ? p.x : e[o + X]) - p.x) > 24;
+      switch (d.k) {
+        case 'faller':
+          if (e[o + S] === 0 && p.on === i) { e[o + S] = 1; e[o + T] = 0; this.emit('creak', d.x, d.y, 0); }
+          else if (e[o + S] === 1) { e[o + T] += DT; if (e[o + T] > 0.45) { e[o + S] = 2; e[o + T] = 0; if (p.on === i) p.on = -2; } }
+          else if (e[o + S] === 2) { e[o + T] += DT; if (e[o + T] > 2.6) { e[o + S] = 0; e[o + T] = 0; } }
+          break;
+        case 'lump': e[o + T] = Math.max(0, e[o + T] - DT); break;
+        case 'seesaw': {
+          const half = (d.w ?? 6) / 2, m = p.hero === 2 ? 2 : 1;
+          let acc = -e[o + X] * 5;
+          if (p.on === i) acc -= (p.x - d.x) / half * 5 * m;
+          e[o + VX] = (e[o + VX] + acc * DT) * (1 - 2.2 * DT); e[o + X] = clamp(e[o + X] + e[o + VX] * DT, -0.42, 0.42);
+          if (Math.abs(e[o + X]) >= 0.42) e[o + VX] = 0;
+          if (p.on === i) p.y = d.y + Math.tan(e[o + X]) * (p.x - d.x);
+          break;
+        }
+        case 'button':
+          if (!(s.gates & (1 << d.id!))) {
+            if (p.on !== -2 && Math.abs(p.x - d.x) < 0.75 && Math.abs(p.y - d.y) < 0.5 && (!d.heavy || p.hero === 2)) { s.gates |= 1 << d.id!; this.emit('button', d.x, d.y, d.id!); }
+          }
+          break;
+        case 'gate': e[o + S] = toward(e[o + S], s.gates & (1 << d.id!) ? 1 : 0, 1.4 * DT); break;
+        case 'bounce':
+          e[o + T] = Math.max(0, e[o + T] - DT);
+          if (p.vy <= 0 && p.swing < 0 && Math.abs(p.x - d.x) < (d.w ?? 1.6) / 2 + 0.2 && p.y <= d.y + 0.75 && p.y > d.y - 0.1 && (p.on === -2 || p.y > d.y + 0.3 || p.on === -1)) {
+            p.vy = d.v ?? 21; p.y = d.y + 0.75; p.on = -2; p.coy = 0; p.dj = 1; p.pound = 0; e[o + T] = 0.35; this.emit('bounce', d.x, d.y + 0.7, 0);
+          }
+          break;
+        case 'spikes': if (this.touch(p, d.x + (d.w ?? 1) / 2, d.y, (d.w ?? 1) / 2 - 0.2, 0.5)) this.hurt(s, d.x + (d.w ?? 1) / 2 + p.vx); break;
+        case 'burner': if (Sim.burnerOn(d, s.t) === 2 && this.touch(p, d.x, d.y, 0.35, (d.h ?? 2.6) - 0.3)) this.hurt(s, d.x + p.vx * 0.2); break;
+        case 'cutter': { const [cx, cy] = Sim.cutterPos(d, s.t); if (Math.hypot(p.x - cx, p.y + H.h / 2 - cy) < 0.72 + H.hw * 0.7) this.hurt(s, cx); break; }
+        case 'check': if (p.cp !== i && p.x > d.x - 0.6 && Math.abs(p.x - d.x) < 1.2 && Math.abs(p.y - d.y) < 3 && (p.cp < 0 || L.ents[p.cp].x < d.x)) { p.cp = i; p.hp = Math.max(p.hp, Math.min(3, p.hp + 1)); this.emit('check', d.x, d.y, 0); } break;
+        case 'pick':
+          if (e[o + A] && Math.abs(p.x - d.x) < 0.9 && Math.abs(p.y - d.y) < 1.6) { e[o + A] = 0; const h = d.n!; const fresh = !(s.heroes & (1 << h)); s.heroes |= 1 << h; this.emit('pick', d.x, d.y, fresh ? h : h + 10); if (p.hero !== h) this.morph(s, h); }
+          break;
+        case 'goal': if (p.x > d.x - 0.4 && p.y > d.y - 2) { s.done = DT; this.emit('goal', d.x, d.y, 0); } break;
+        case 'slug': case 'egg': case 'buzz': case 'urchin': case 'moth': if (!far) this.foe(s, i, d); else if (!e[o + A]) e[o + T] += DT; break;
+        case 'fork': {
+          const st = e[o + S];
+          if (st === 0) { if (!far && Math.abs(p.x - d.x) < 1.7 && p.y < d.y) { e[o + S] = 1; e[o + T] = 0; this.emit('creak', d.x, d.y, 0); } }
+          else if (st === 1) { e[o + T] += DT; if (e[o + T] > 0.42) { e[o + S] = 2; e[o + VY] = 0; } }
+          else if (st === 2) {
+            e[o + VY] -= 55 * DT; e[o + Y] += e[o + VY] * DT;
+            const f = this.groundTop(d.x);
+            if (this.touch(p, d.x, e[o + Y], 0.3, 1.8)) this.hurt(s, d.x);
+            if (e[o + Y] <= f || e[o + Y] < d.y - 25) { e[o + Y] = Math.max(f, d.y - 25); e[o + S] = 3; e[o + T] = 0; this.emit('stab', d.x, e[o + Y], 0); }
+          } else { e[o + T] += DT; if (e[o + T] > 1.6) e[o + Y] = Math.min(d.y, e[o + Y] + 6 * DT); if (e[o + Y] >= d.y) { e[o + S] = 0; } }
+          break;
+        }
+        case 'gulpo': this.gulpo(s, i, d); break;
+        case 'toaster': this.toaster(s, i, d); break;
+        case 'pin': this.pin(s, i, d); break;
+        case 'toast':
+          if (!e[o + A]) break;
+          e[o + T] += DT; e[o + VY] -= 26 * DT; e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT;
+          if (this.touch(p, e[o + X], e[o + Y], 0.5, 0.6)) this.hurt(s, e[o + X]);
+          if (e[o + Y] <= this.groundTop(e[o + X])) { e[o + A] = 0; this.emit('crumb', e[o + X], e[o + Y], 0); }
+          break;
+        case 'wave':
+          if (!e[o + A]) break;
+          e[o + T] += DT; e[o + X] += e[o + VX] * DT; e[o + Y] = this.groundTop(e[o + X]);
+          if (this.touch(p, e[o + X], e[o + Y], 0.4, 0.75)) this.hurt(s, e[o + X]);
+          if (e[o + T] > 2.2 || e[o + Y] < d.y - 1) e[o + A] = 0;
+          break;
+        case 'chaser': {
+          if (e[o + S] === 0) { if (p.x > d.a!) { e[o + S] = 1; e[o + X] = Math.max(d.x, p.x - 13); this.emit('chase', d.x, d.y, 0); } }
+          else if (e[o + S] === 1) {
+            const lead = p.x - e[o + X];
+            e[o + X] += ((d.v ?? 5) + clamp((lead - 10) * 0.8, 0, 6)) * DT;
+            e[o + Y] = Math.max(this.groundTop(e[o + X]), e[o + Y] - 9 * DT);
+            e[o + T] += DT;
+            if (lead < 2 && lead > -4) { this.emit('hurt', p.x, p.y, 0); this.kill(s, 0.9); }
+            if (e[o + X] > d.b!) { e[o + S] = 2; this.emit('smash', e[o + X], e[o + Y] + 1, i); }
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private foe(s: State, i: number, d: Ent) {
+    const p = s.p, e = s.e, o = i * N, [hw, h] = FOE_SIZE[d.k]!;
+    e[o + T] += DT;
+    if (!e[o + A]) return;
+    const a = d.a ?? d.x - 3, b = d.b ?? d.x + 3;
+    if (d.k === 'slug' || d.k === 'urchin') {
+      e[o + X] += e[o + VX] * DT;
+      if (e[o + X] < a) e[o + VX] = Math.abs(e[o + VX]); if (e[o + X] > b) e[o + VX] = -Math.abs(e[o + VX]);
+      if (!d.h) { const g = this.groundTop(e[o + X]); if (g > -Infinity) e[o + Y] = g; }
+    } else if (d.k === 'egg') { // sits, then hops
+      const g = this.groundTop(e[o + X]);
+      if (e[o + S] === 0) { e[o + Y] = g; if (e[o + T] > 0.85) { e[o + S] = 1; e[o + VY] = 12; e[o + T] = 0; } }
+      else {
+        e[o + X] += e[o + VX] * 2.6 * DT; e[o + VY] -= 34 * DT; e[o + Y] += e[o + VY] * DT;
+        if (e[o + X] < a) e[o + VX] = 1; if (e[o + X] > b) e[o + VX] = -1;
+        if (e[o + VY] < 0 && e[o + Y] <= g) { e[o + Y] = g; e[o + S] = 0; e[o + T] = 0; }
+      }
+    } else if (d.k === 'buzz') {
+      const w = 2 * Math.PI * (s.t / (d.per ?? 3.6) + (d.ph ?? 0));
+      const nx = d.x + Math.sin(w) * (d.dx ?? 2.5); e[o + VX] = nx - e[o + X]; e[o + X] = nx; e[o + Y] = d.y + Math.sin(w * 2) * (d.dy ?? 0.5);
+    } else { // moth: drawn to the hero, gives up when they get away
+      const near = Math.hypot(p.x - d.x, p.y - d.y) < 9 && p.dead <= 0, tx = near ? p.x : d.x, ty = near ? p.y + 0.4 : d.y;
+      const L = Math.hypot(tx - e[o + X], ty - e[o + Y]) || 1, sp = near ? 3.1 : 2;
+      e[o + VX] = toward(e[o + VX], (tx - e[o + X]) / Math.max(1, L) * sp, 9 * DT); e[o + VY] = toward(e[o + VY], (ty - e[o + Y]) / Math.max(1, L) * sp, 9 * DT);
+      e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT;
+    }
+    if (p.dead > 0 || !this.touch(p, e[o + X], e[o + Y], hw, h)) return;
+    const above = p.vy < 0 && p.y > e[o + Y] + h * 0.45;
+    if (above && (d.k !== 'urchin' || p.pound === 1)) { const smashing = p.pound === 1; this.squash(s, i); if (!smashing) this.bounceOff(p, p.pj); }
+    else this.hurt(s, e[o + X]);
+  }
+
+  private bossHit(s: State, i: number, next: number) {
+    const o = i * N, p = s.p;
+    s.e[o + HP]--; s.e[o + T] = 0;
+    this.emit('bosshit', s.e[o + X], s.e[o + Y] + 2, s.e[o + HP]);
+    if (s.e[o + HP] <= 0) { s.e[o + S] = 5; s.gates |= 1 << this.L.ents[i].id!; s.beads += 25; this.emit('bossdead', s.e[o + X], s.e[o + Y] + 1, i); }
+    else s.e[o + S] = next;
+    p.inv = Math.max(p.inv, 0.6);
+  }
+  private bossTouch(s: State, i: number, hw: number, h: number, weak: boolean) {
+    const p = s.p, o = i * N, e = s.e;
+    if (p.dead > 0 || !this.touch(p, e[o + X], e[o + Y], hw, h)) return;
+    if (p.vy < 0 && p.y > e[o + Y] + h * 0.5) {
+      this.bounceOff(p, 1);
+      if (weak) this.bossHit(s, i, 4); else this.emit('boing', p.x, p.y, 0);
+      p.vx = (p.x < e[o + X] ? -1 : 1) * 5;
+    } else if (!weak) this.hurt(s, e[o + X]);
+  }
+
+  /** King Gulpo: aims, charges, knocks himself silly on the wall. */
+  private gulpo(s: State, i: number, d: Ent) {
+    const p = s.p, e = s.e, o = i * N, a = d.a!, b = d.b!;
+    e[o + T] += DT;
+    switch (e[o + S]) {
+      case 0: if (p.x > a && p.x < b) { e[o + S] = 1; e[o + T] = 0; this.emit('boss', e[o + X], e[o + Y], i); } return;
+      case 1: e[o + VX] = p.x < e[o + X] ? -1 : 1; if (e[o + T] > 1.05) { e[o + S] = 2; e[o + T] = 0; this.emit('charge', e[o + X], e[o + Y], 0); } break;
+      case 2:
+        e[o + X] += e[o + VX] * (7.5 + (3 - e[o + HP]) * 1.8) * DT;
+        if (e[o + X] < a + 1.6 || e[o + X] > b - 1.6) { e[o + X] = clamp(e[o + X], a + 1.6, b - 1.6); e[o + S] = 3; e[o + T] = 0; this.emit('crash', e[o + X] + e[o + VX] * 1.5, e[o + Y] + 1, 0); }
+        break;
+      case 3: if (e[o + T] > 2.5) { e[o + S] = 1; e[o + T] = 0; } break;
+      case 4: if (e[o + T] > 0.9) { e[o + S] = 1; e[o + T] = 0; } break;
+      case 5: return;
+    }
+    e[o + Y] = this.groundTop(e[o + X]);
+    if (e[o + S] !== 4) this.bossTouch(s, i, GULPO[0] - 0.2, GULPO[1], e[o + S] === 3);
+  }
+
+  /** The Toastmaster: never moves, fires toast, overheats. */
+  private toaster(s: State, i: number, d: Ent) {
+    const p = s.p, e = s.e, o = i * N;
+    e[o + T] += DT;
+    const lvl = 3 - e[o + HP];
+    if (e[o + S] === 0) { if (p.x > d.a! && p.x < d.b!) { e[o + S] = 1; e[o + T] = 0; this.emit('boss', d.x, d.y, i); } return; }
+    if (e[o + S] === 1 && e[o + T] > 1.3) { e[o + S] = 2; e[o + T] = 0; e[o + VX] = 0; }
+    else if (e[o + S] === 2) {
+      const total = 4 + lvl * 2, gap = 0.55 - lvl * 0.07;
+      if (e[o + VX] < total && e[o + T] > gap) {
+        e[o + T] = 0;
+        let slot = -1; this.L.ents.forEach((q, j) => { if (q.k === 'toast' && !e[j * N + A] && slot < 0) slot = j; });
+        if (slot >= 0) {
+          const q = slot * N, spread = [0, 3.2, -3.2, 1.6, -1.6][e[o + VX] % 5], flight = 1.55, tx = clamp(p.x + spread, d.a! + 0.6, d.b! - 0.6);
+          e[q + A] = 1; e[q + T] = 0; e[q + X] = d.x; e[q + Y] = d.y + TOASTER[1]; e[q + VY] = (26 * flight * flight / 2 - TOASTER[1]) / flight; e[q + VX] = (tx - d.x) / flight;
+          this.emit('toast', d.x, d.y + TOASTER[1], 0);
+        }
+        e[o + VX]++;
+      } else if (e[o + VX] >= total && e[o + T] > 1.5) { e[o + S] = 3; e[o + T] = 0; this.emit('overheat', d.x, d.y + TOASTER[1], 0); }
+    } else if (e[o + S] === 3 && e[o + T] > 3.6) { e[o + S] = 1; e[o + T] = 0; }
+    else if (e[o + S] === 4 && e[o + T] > 0.8) { e[o + S] = 1; e[o + T] = 0; }
+  }
+  private toasterTop(s: State, i: number) {
+    const p = s.p, d = this.L.ents[i], weak = s.e[i * N + S] === 3;
+    p.y = d.y + TOASTER[1]; this.bounceOff(p, 1); p.vy = 13; p.vx = (p.x < d.x ? -1 : 1) * 8; p.lock = 0.35;
+    if (weak) this.bossHit(s, i, 4); else { this.emit('sizzle', p.x, p.y, 0); this.hurt(s, d.x); }
+  }
+
+  private slam(s: State, o: number, floor: number, next: number) {
+    const e = s.e; let dir = -1;
+    e[o + Y] = floor; e[o + VY] = 0; e[o + S] = next; e[o + T] = 0;
+    this.L.ents.forEach((q, j) => {
+      const w = j * N;
+      if (q.k !== 'wave' || e[w + A] || dir > 1) return;
+      e[w + A] = 1; e[w + T] = 0; e[w + X] = e[o + X] + dir * 2; e[w + Y] = floor; e[w + VX] = dir * 8.5; dir += 2;
+    });
+    this.emit('slam', e[o + X], floor, 0);
+  }
+
+  /** The Rolling Pin: rolls, leaps, and ends up dizzy. */
+  private pin(s: State, i: number, d: Ent) {
+    const p = s.p, e = s.e, o = i * N, a = d.a! + 2, b = d.b! - 2, hp = e[o + HP], floor = this.groundTop(clamp(e[o + X], a, b));
+    e[o + T] += DT;
+    const leap = hp === 4 || hp <= 2;
+    switch (e[o + S]) {
+      case 0: if (p.x > d.a! && p.x < d.b!) { e[o + S] = 1; e[o + T] = 0; e[o + VX] = 0; this.emit('boss', e[o + X], e[o + Y], i); } return;
+      case 1: if (e[o + T] > (hp > 2 ? 1 : 0.75)) { e[o + T] = 0; e[o + VX] = p.x < e[o + X] ? -1 : 1; e[o + S] = leap ? 6 : 2; if (leap) { e[o + VY] = 17; e[o + VX] = (clamp(p.x, a, b) - e[o + X]) / 1; this.emit('leap', e[o + X], e[o + Y], 0); } else this.emit('charge', e[o + X], e[o + Y], 0); } break;
+      case 2:
+        e[o + X] += e[o + VX] * (hp === 5 ? 9 : 11) * DT;
+        if (e[o + X] < a || e[o + X] > b) { e[o + X] = clamp(e[o + X], a, b); e[o + S] = 3; e[o + T] = 0; this.emit('crash', e[o + X] + e[o + VX] * 2, e[o + Y] + 1, 0); }
+        break;
+      case 6:
+        e[o + VY] -= 34 * DT; e[o + X] = clamp(e[o + X] + e[o + VX] * DT, a, b); e[o + Y] += e[o + VY] * DT;
+        if (e[o + Y] <= floor) this.slam(s, o, floor, hp <= 2 ? 7 : 3);
+        break;
+      case 7: if (e[o + T] > 0.7) { e[o + S] = 8; e[o + T] = 0; e[o + VX] = clamp(p.x, a, b) - e[o + X]; e[o + VY] = 17; this.emit('leap', e[o + X], e[o + Y], 0); } break;
+      case 8:
+        e[o + VY] -= 34 * DT; e[o + X] = clamp(e[o + X] + e[o + VX] * DT, a, b); e[o + Y] += e[o + VY] * DT;
+        if (e[o + Y] <= floor) this.slam(s, o, floor, 3);
+        break;
+      case 3: if (e[o + T] > 2.4) { e[o + S] = 1; e[o + T] = 0; } break;
+      case 4: if (e[o + T] > 0.9) { e[o + S] = 1; e[o + T] = 0; } break;
+      case 5: return;
+    }
+    if (e[o + S] < 6) e[o + Y] = floor;
+    if (e[o + S] !== 4) this.bossTouch(s, i, PIN[0] - 0.15, PIN[1], e[o + S] === 3);
+  }
+}
