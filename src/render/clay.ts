@@ -108,19 +108,29 @@ export function sculpt(prims: Prim[], cell = 0.05): THREE.BufferGeometry {
   }
   const n = lo.map((l, i) => { lo[i] = l - cell * 3; return Math.ceil((hi[i] + cell * 3 - lo[i]) / cell) + 1; });
   const cols = prims.map((q) => new THREE.Color(q.c)), rgb = [0, 0, 0];
+  const every = prims.map((_, i) => i); let near = every; // parts worth measuring around the current block
   const f = (x: number, y: number, z: number, color = false) => {
     let d = 1e9;
-    prims.forEach((q, i) => {
+    for (const i of near) {
+      const q = prims[i];
       const e = dist(q, x, y, z), k = q.k ?? 0.08, c = cols[i];
-      if (q.neg) { const h = Math.max(0, Math.min(1, 0.5 - (0.5 * (d + e)) / k)); d = d + (-e - d) * h + k * h * (1 - h); if (color && h > 0.02) { const m = Math.min(1, h * 1.6); rgb[0] += (c.r - rgb[0]) * m; rgb[1] += (c.g - rgb[1]) * m; rgb[2] += (c.b - rgb[2]) * m; } return; }
+      if (q.neg) { const h = Math.max(0, Math.min(1, 0.5 - (0.5 * (d + e)) / k)); d = d + (-e - d) * h + k * h * (1 - h); if (color && h > 0.02) { const m = Math.min(1, h * 1.6); rgb[0] += (c.r - rgb[0]) * m; rgb[1] += (c.g - rgb[1]) * m; rgb[2] += (c.b - rgb[2]) * m; } continue; }
       const h = d > 1e8 ? 1 : Math.max(0, Math.min(1, 0.5 + (0.5 * (d - e)) / k));
       d = d > 1e8 ? e : d + (e - d) * h - k * h * (1 - h);
       if (color) { const m = h * h * h * (h * (h * 6 - 15) + 10); rgb[0] += (c.r - rgb[0]) * m; rgb[1] += (c.g - rgb[1]) * m; rgb[2] += (c.b - rgb[2]) * m; }
-    });
+    }
     return d;
   };
   const [nx, ny, nz] = n, val = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), at = (i: number, j: number, k: number) => i + nx * (j + ny * k);
-  for (let k = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) val[at(i, j, k)] = f(lo[0] + i * cell, lo[1] + j * cell, lo[2] + k * cell);
+  // Measure coarse blocks first and only look closely where the surface can be: most of the box is empty air or solid clay.
+  const B = 5, bx = Math.ceil(nx / B), by = Math.ceil(ny / B), lists: number[][] = [], slack = cell * B * 0.87 * 1.9 + Math.max(...prims.map((q) => q.k ?? 0.08));
+  for (let k = 0; k < nz; k += B) for (let j = 0; j < ny; j += B) for (let i = 0; i < nx; i += B) {
+    const h = (B - 1) / 2, x = lo[0] + (i + h) * cell, y = lo[1] + (j + h) * cell, z = lo[2] + (k + h) * cell; near = every;
+    const d = f(x, y, z), skip = Math.abs(d) > slack;
+    if (!skip) near = every.filter((q) => dist(prims[q], x, y, z) < Math.abs(d) + slack * 2.2);
+    lists[i / B + bx * (j / B + by * (k / B))] = near;
+    for (let c = k; c < Math.min(nz, k + B); c++) for (let b = j; b < Math.min(ny, j + B); b++) for (let a = i; a < Math.min(nx, i + B); a++) val[at(a, b, c)] = skip ? d : f(lo[0] + a * cell, lo[1] + b * cell, lo[2] + c * cell);
+  }
   const pos: number[] = [], nor: number[] = [], col: number[] = [], idx: number[] = [];
   const E = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
   for (let k = 0; k < nz - 1; k++) for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) {
@@ -133,6 +143,7 @@ export function sculpt(prims: Prim[], cell = 0.05): THREE.BufferGeometry {
       const t = c[a] / (c[a] - c[b]);
       sx += (a & 1) + ((b & 1) - (a & 1)) * t; sy += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; sz += (a >> 2) + ((b >> 2) - (a >> 2)) * t; m++;
     }
+    near = lists[((i / B) | 0) + bx * (((j / B) | 0) + by * ((k / B) | 0))];
     const x = lo[0] + (i + sx / m) * cell, y = lo[1] + (j + sy / m) * cell, z = lo[2] + (k + sz / m) * cell, h = cell * 0.4;
     const gx = f(x + h, y, z) - f(x - h, y, z), gyy = f(x, y + h, z) - f(x, y - h, z), gz = f(x, y, z + h) - f(x, y, z - h), l = Math.hypot(gx, gyy, gz) || 1;
     rgb[0] = cols[0].r; rgb[1] = cols[0].g; rgb[2] = cols[0].b; f(x, y, z, true);
