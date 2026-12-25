@@ -86,7 +86,8 @@ export class World {
       // Dressing sits behind or in front of the path, never on it.
       for (let x = x0 + 0.8; x < x1 - 0.8; x += 0.9 + r() * 1.7) {
         let u = r(), name = K.dress[0][0]; for (const [q, w] of K.dress) { if (u < w) { name = q; break; } u -= w; }
-        const big = name === 'tree', near = !big && r() < 0.26, z = near ? 0.95 : -1.5 - r() * 0.9, s = (near ? 0.62 : 1) * (big ? 0.85 + r() * 0.5 : 0.75 + r() * 0.6);
+        const big = name === 'tree', near = !big && r() < 0.26 && !L.ents.some((e) => e.k === 'goal' && Math.abs(e.x + 0.6 - x) < 5), // keep the winners in view
+           z = near ? 0.95 : -1.5 - r() * 0.9, s = (near ? 0.62 : 1) * (big ? 0.85 + r() * 0.5 : 0.75 + r() * 0.6);
         if (L.boxes.some((b) => !b.one && x > b.x - 1 && x < b.x + b.w + 1)) continue;
         place(name, x, top(x) - 0.05, z, s, (r() - 0.5) * 0.7, 'a', undefined);
       }

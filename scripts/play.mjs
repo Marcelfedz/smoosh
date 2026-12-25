@@ -33,6 +33,12 @@ for (const s of String(args.shots ?? '').split(',').filter(Boolean)) {
 if (args.at) { // --at=level:x:y  a still from any spot
   const [l, x, y] = String(args.at).split(':').map(Number); await page.evaluate((l) => { window.__smoosh.start(l); }, l); await page.waitForTimeout(700); await page.evaluate(([x, y]) => { window.__smoosh.poke((s) => { s.p.x = x; s.p.y = y; s.p.vy = 0; }); window.__smoosh.snap(); }, [x, y]); await page.waitForTimeout(1500); await page.screenshot({ path: 'shots/at.png' });
 }
+if (args.finish) { // --finish=level:0.3,1.2,...  stills of the celebration, seconds after touching the arch, in real time
+  const [l, ts] = String(args.finish).split(':'); await page.evaluate((l) => { window.__smoosh.start(l); }, Number(l)); await page.waitForTimeout(900);
+  await page.evaluate(() => window.__smoosh.poke((s, m) => { const g = m.L.ents.find((d) => d.k === 'goal'); Object.assign(s.p, { x: g.x - 3, y: g.y + 0.1, cp: -1 }); s.heroes = 7; s.eyes = 5; s.beads = 47; window.__smoosh.snap(); })); await page.keyboard.down('KeyD');
+  await page.waitForFunction(() => window.__smoosh.state().done > 0); const t0 = Date.now(); await page.keyboard.up('KeyD');
+  for (const t of ts.split(',').map(Number)) { await page.waitForTimeout(Math.max(0, t * 1000 - (Date.now() - t0))); const d = (await state()).done; await page.screenshot({ path: `shots/finish-${t}.png` }); console.log('still', t, 'done', d.toFixed(2)); }
+}
 if (args.routes) for (let l = 0; l < 10; l++) { // the solver's run, inside the shipped build
   await page.evaluate(([l, r]) => { window.__smoosh.manual(true); window.__smoosh.start(l, r); }, [l, route(l)]); await page.waitForTimeout(500);
   await page.evaluate((x) => window.__smoosh.run(x), route(l).reduce((a, m) => a + m[4], 0) / 60 + 1); const q = await state(); if (!q.done) bad = true; console.log(q.done ? 'ok  ' : 'FAIL', `level ${l + 1} finished in the browser, ${q.t.toFixed(0)} s, ${q.beads} beads`);
@@ -54,7 +60,7 @@ if (args.keys) {
   await page.evaluate(() => window.__smoosh.poke((s) => { s.heroes = 7; })); for (const [key, h, n] of [['Digit3', 2, '3 turns into Thud'], ['KeyQ', 1, 'Q goes back to Noodle'], ['KeyE', 2, 'E goes on to Thud'], ['Digit1', 0, '1 turns into Bop']]) {
     const t = Date.now(); await page.keyboard.press(key); const hit = await page.waitForFunction((x) => window.__smoosh.state().hero === x, h, { timeout: 2000 }).then(() => true, () => false); ok(`${n} (${Date.now() - t} ms)`, hit);
   }
-  await page.evaluate(() => window.__smoosh.poke((s, m) => { s.p.x = m.L.end - 6; s.p.y = 60; s.p.cp = -1; for (const g of m.L.grounds) if (g.x1 === m.L.end) s.p.y = g.ys[0] + 1; })); await page.waitForSelector('#nx', { timeout: 6000 }); ok('goal shows the result', (await state()).mode === 'end');
+  await page.evaluate(() => window.__smoosh.poke((s, m) => { s.p.x = m.L.end - 6; s.p.y = 60; s.p.cp = -1; for (const g of m.L.grounds) if (g.x1 === m.L.end) s.p.y = g.ys[0] + 1; })); await page.waitForSelector('#nx', { timeout: 9000 }); ok('goal shows the result', (await state()).mode === 'end');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('smoosh.v1'))); ok('progress is saved', !!saved.done[0]); await page.screenshot({ path: 'shots/end.png' });
   await page.click('#nx'); await page.waitForTimeout(900); ok('next level', (await state()).level === 1);
 }

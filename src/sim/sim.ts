@@ -138,7 +138,8 @@ export class Sim {
   step(s: State, inp: Input) {
     const p = s.p, L = this.L;
     s.t += DT;
-    if (s.done) { s.done += DT; p.vx = toward(p.vx, 0, 40 * DT); p.vy -= 40 * DT; p.x += p.vx * DT; this.moveY(s, p.y); this.edges(p, inp); return; }
+    if (s.done) { // stroll in under the arch
+      s.done += DT; const g = L.ents.find((d) => d.k === 'goal')!; p.vx = toward(p.vx, clamp((g.x + 0.6 - p.x) * 5, -4, 4), 60 * DT); p.vy -= 40 * DT; p.x += p.vx * DT; this.moveY(s, p.y); this.edges(p, inp); return; }
     if (p.dead > 0) { p.dead -= DT; if (p.dead <= 0) this.respawn(s); this.edges(p, inp); return; }
 
     const jumpEdge = inp.jump && !p.pj, downEdge = inp.down && !p.pd;

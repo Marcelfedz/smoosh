@@ -60,6 +60,13 @@ export function sfx(k: string, v = 0) {
     case 'bosshit': tone(300, 60, 0.35, 0.6, 'square'); hiss(900, 1, 0.2, 0.5); break;
     case 'bossdead': for (let i = 0; i < 7; i++) { tone(400 - i * 40, 60, 0.2, 0.4, 'square', i * 0.12); hiss(700, 0.8, 0.2, 0.5, i * 0.12, 'lowpass'); } [0, 4, 7, 12].forEach((n, i) => tone(392 * 2 ** (n / 12), 392 * 2 ** (n / 12), 0.5, 0.3, 'triangle', 0.95 + i * 0.11)); break;
     case 'pick': [0, 5, 9, 12, 17].forEach((n, i) => tone(349 * 2 ** (n / 12), 349 * 2 ** (n / 12), 0.35, 0.28, 'triangle', i * 0.09)); break;
+    case 'finish': { // a small brass band: run-up, three hits, long chord
+      hiss(300, 0.6, 0.9, 0.5, 0, 'bandpass', fx, 2600); tone(200, 800, 0.85, 0.2, 'triangle');
+      const hit = (at: number, root: number, len: number) => { for (const n of [0, 4, 7, 12]) { const f = 261.6 * 2 ** ((root + n) / 12); tone(f, f, len, 0.2, 'sawtooth', at); tone(f * 2, f * 2, len * 0.7, 0.12, 'triangle', at); } tone(110, 42, 0.3, 0.8, 'sine', at); hiss(5000, 0.7, 0.25, 0.3, at, 'highpass'); };
+      hit(0.95, 0, 0.16); hit(1.17, 0, 0.16); hit(1.39, 5, 0.22); hit(1.72, 7, 0.3); hit(2.1, 12, 1.5); [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => { const f = 1046 * 2 ** (n / 12); tone(f, f, 0.35, 0.13, 'triangle', 2.1 + i * 0.07); }); break;
+    }
+    case 'stat': tone(700 + v * 90, 760 + v * 90, 0.06, 0.18, 'triangle'); break;
+    case 'stamp': tone(300, 90, 0.14, 0.5, 'triangle'); hiss(900, 1, 0.08, 0.3); break;
     case 'goal': [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => { const f = 392 * 2 ** (n / 12); tone(f, f, 0.32, 0.3, 'triangle', i * 0.12); tone(f / 2, f / 2, 0.3, 0.18, 'square', i * 0.12); }); break;
     case 'ui': tone(420 * j, 640 * j, 0.07, 0.25, 'triangle'); break;
     case 'buy': [0, 4, 7].forEach((n, i) => tone(660 * 2 ** (n / 12), 660 * 2 ** (n / 12), 0.15, 0.25, 'triangle', i * 0.06)); break;
@@ -75,6 +82,7 @@ const SONGS: Song[] = [
   { bpm: 144, root: 55, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [7, 11, 14]], hook: ['0.373.0.', '8.c8f.c.', '7.a7f.a.', 'b.7.e.b.', 'c.7.3.7.', 'f.c.8.c.', 'a.7.3.7.', 'e.b.7.b.'], swing: 0, lead: 'square', soft: 0.5 },
 ];
 let song = -1, step = 0, next = 0, timer = 0, tense = false;
+/** -1 stops the band. */
 export function play(i: number) { if (i === song) return; song = i; step = 0; if (ac) next = ac.currentTime + 0.1; if (!timer) timer = window.setInterval(schedule, 60); }
 export function tension(on: boolean) { tense = on; }
 function schedule() {

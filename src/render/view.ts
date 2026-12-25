@@ -1,12 +1,13 @@
 /** Draws a running simulation: figures posed on twos (12 a second) while the camera and positions stay smooth. */
 import * as THREE from 'three';
 import { A, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
+import { Bits } from './bits.ts';
 import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
-import { Eye, figure, hatMesh, hero, mesh, prop, title, type Figure, type Rig } from './models.ts';
+import { cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, title, type Figure, type Rig } from './models.ts';
 import { LOOKS, slab, World } from './world.ts';
 
 interface View { i: number; d: Ent; o: THREE.Object3D; up: (e: Float64Array, o: number, t: number, s: State) => void; wide: number }
-interface Bit { x: number; y: number; z: number; vx: number; vy: number; vz: number; s: number; life: number; c: THREE.Color; floor: number }
+
 
 const r = rng(99), hot = (g: number) => clay({ vertexColors: true, alive: true, glow: g, scale: 0.5 });
 
@@ -15,7 +16,7 @@ export class Stage {
   world!: World; sim!: Sim; views: View[] = []; rigs: Rig[]; hatId = -1;
   private sun = new THREE.DirectionalLight(0xffffff, 3); private hemi = new THREE.HemisphereLight(0xffffff, 0x888888, 1); private lamp = new THREE.PointLight(0xffd9a0, 0, 9, 1.6);
   private dyn = new THREE.Group(); private beads!: THREE.InstancedMesh; private beadIds: number[] = [];
-  private bits: Bit[] = []; private bitMesh: THREE.InstancedMesh; private bitN = 0;
+  private bits = new Bits();
   private cx = 0; private cy = 0; private cz = 19; shake = 0; private sq = 0; private sqv = 0; private lean = 0; private yaw = 0.7; private walk = 0; private pose = 0; private tick = -1;
   private m4 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private sc = new THREE.Vector3(); private eul = new THREE.Euler();
   focus = 19; aspect = 16 / 9; blink = 0; private ghost = 0; private hang = 0; private hangA = 0; private peg = new THREE.Vector3(); private reach = 0; menu: THREE.Group | null = null;
@@ -30,8 +31,7 @@ export class Stage {
     this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp, this.dyn);
     this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.visible = false; g.root.rotation.order = 'ZYX'; // lean on screen first, then turn: otherwise a hanging body leans away from its arms
       this.scene.add(g.root); g.arm?.forEach((a) => this.scene.add(a)); g.fist?.forEach((a) => this.scene.add(a)); return g; });
-    this.bitMesh = new THREE.InstancedMesh(tint(new THREE.IcosahedronGeometry(1, 2), 0xffffff), clay({ vertexColors: true, scale: 0.6 }), 260);
-    this.bitMesh.castShadow = true; this.bitMesh.frustumCulled = false; this.bitMesh.count = 0; this.bitMesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(this.bitMesh);
+    this.scene.add(this.bits.mesh);
   }
 
   hat(i: number) { if (i === this.hatId) return; this.hatId = i; for (const g of this.rigs) { g.hat.clear(); if (i) g.hat.add(hatMesh(i)); } }
@@ -43,7 +43,7 @@ export class Stage {
     this.scene.background = new THREE.Color(K.sky[1]); this.lamp.intensity = sim.L.world === 2 ? 26 : 0;
     this.beadIds = []; sim.L.ents.forEach((d, i) => { if (d.k === 'bead') this.beadIds.push(i); else this.make(d, i); });
     this.beads = new THREE.InstancedMesh(prop('bead'), clay({ vertexColors: true, color: K.bead, scale: 0.9, rough: 0.35, glow: 0.12 }), this.beadIds.length || 1); this.beads.castShadow = true; this.beads.frustumCulled = false; this.dyn.add(this.beads);
-    this.bits = []; this.snap(s);
+    this.bits.clear(); this.party = -1; this.results = false; this.banner.forEach((m) => this.scene.remove(m)); this.banner = []; this.rigs.forEach((g) => g.root.scale.setScalar(1)); this.snap(s);
   }
   snap(s: State) { this.cx = s.p.x + 2; this.cy = s.p.y + 2.2; }
 
@@ -87,7 +87,13 @@ export class Stage {
       case 'eye': { const y = new Eye(0.36); g.add(y); y.castShadow = true; up = (_e, _o, t, s) => { g.visible = !(s.eyes & (1 << d.id!)); g.position.set(d.x, d.y + Math.sin(t * 2.4) * 0.12, 0); const st = Math.floor(t * 12) / 12; g.rotation.y = Math.sin(st * 1.7) * 0.5; y.look(Math.cos(st * 3), Math.sin(st * 3)); }; break; }
       case 'check': { add(prop('pole')); const f = add(prop('flag'), clay({ vertexColors: true, color: 0x9a94a8, alive: true })); f.position.set(0, 2.1, 0); g.position.set(d.x, d.y, -0.9); up = (_e, _o, t, s) => { const on = s.p.cp >= i; (f.material as THREE.MeshStandardMaterial).color.set(on ? 0xff4f8b : 0x9a94a8); f.position.y = on ? 2.1 : 0.9; f.rotation.y = on ? Math.sin(Math.floor(t * 12) * 0.7) * 0.3 : 0; f.rotation.z = on ? 0 : -0.7; }; break; }
       case 'pick': { add(sculpt([{ t: 'b', p: [0, 0.25, 0], s: [0.8, 0.28, 0.8], r: 0.2, c: 0xfff0d8 }], 0.08)); const h = hero(d.n!); h.root.position.y = 0.55; h.root.scale.setScalar(1.05); g.add(h.root); g.position.set(d.x, d.y, -0.6); up = (e, o, t) => { h.root.visible = e[o + A] > 0; h.root.rotation.y = Math.floor(t * 12) / 12 * 1.6; }; break; }
-      case 'goal': add(prop('goal')); g.position.set(d.x + 0.6, d.y - 0.1, -1.1); g.rotation.y = -0.35; wide = 4; break;
+      case 'goal': {
+        add(prop('goal')); const star = add(prop('goalStar'), clay({ vertexColors: true, glow: 0.25, rough: 0.35 })); g.position.set(d.x + 0.6, d.y - 0.1, -1.1); g.rotation.y = -0.35; wide = 4;
+        up = (_e, _o, t, s) => { // the star jumps off the arch and hangs over the winners
+          const k = Math.floor((s.done || t) * 12) / 12, u = s.done ? Math.max(0, Math.min(1, (s.done - 0.45) / 0.65)) : 0, e2 = u * u * (3 - 2 * u); if (s.done) g.rotation.y *= 0.94;
+          star.position.set(0, 4.4 - 1.35 * e2 + Math.sin(u * Math.PI) * 1.5 + (u === 1 ? Math.sin(k * 5) * 0.08 : 0), 0.1 + 1.5 * e2); star.rotation.set(0, e2 * Math.PI * 4 + Math.sin(k * 2) * 0.35, 0); star.scale.setScalar(1 + 0.35 * e2 + Math.max(0, Math.sin((s.done - 1.1) * 9)) * Math.exp(-Math.max(0, s.done - 1.1) * 3) * (u === 1 ? 0.5 : 0));
+        }; break;
+      }
       case 'hint': add(prop('sign')); g.position.set(d.x, d.y, -1.1); g.rotation.y = 0.15; break;
       default: this.creature(d, i, g); return;
     }
@@ -136,7 +142,7 @@ export class Stage {
 
   burst(x: number, y: number, n: number, colors: number[], speed = 6, size = 0.12) {
     const floor = this.sim.groundTop(x, y + 1);
-    for (let i = 0; i < n; i++) { const a = r() * 6.28, v = speed * (0.4 + r() * 0.8), b: Bit = { x, y, z: (r() - 0.3) * 0.8, vx: Math.cos(a) * v, vy: Math.abs(Math.sin(a)) * v + 2, vz: (r() - 0.4) * 3, s: size * (0.5 + r()), life: 0.7 + r() * 0.8, c: new THREE.Color(colors[(r() * colors.length) | 0]), floor }; if (this.bits.length < 260) this.bits.push(b); else this.bits[this.bitN++ % 260] = b; }
+    this.bits.burst(x, y, 0, n, colors, speed, size, floor);
   }
 
   events(ev: Sim['ev'], s: State) {
@@ -157,7 +163,8 @@ export class Stage {
       case 'hurt': this.burst(e.x, e.y + 0.5, 12, [me], 6, 0.12); this.shake = 0.35; break;
       case 'respawn': this.burst(e.x, e.y + 0.4, 14, [me, 0xfff0d8], 5, 0.12); this.sq = -0.6; break;
       case 'check': this.burst(e.x, e.y + 2, 18, [0xff4f8b, 0xffd23f, 0x59d0ff], 5, 0.1); break;
-      case 'pick': case 'goal': this.burst(e.x, e.y + 1.5, 50, C.concat(0xffd23f, 0xff4f8b, 0x59d0ff), 10, 0.14); break;
+      case 'pick': this.burst(e.x, e.y + 1.5, 50, C.concat(0xffd23f, 0xff4f8b, 0x59d0ff), 10, 0.14); break;
+      case 'goal': this.shake = 0.35; this.burst(e.x, e.y + 1.2, 26, [me, 0xffd23f, 0xfff0d8], 7, 0.12); break;
       case 'bounce': this.sqv += 9; break;
       case 'crash': case 'slam': this.shake = 0.7; this.burst(e.x, e.y + 0.2, 24, dust, 9, 0.16); break;
       case 'bosshit': this.shake = 0.5; this.burst(e.x, e.y, 30, [0xffd23f, 0xff4f8b, 0xffffff], 9, 0.15); break;
@@ -181,14 +188,16 @@ export class Stage {
     // Hold still on the peg: following the swing would make the whole world sway.
     if (p.swing >= 0) { const d = L.ents[p.swing]; tx = d.x + p.face * 2; ty = d.y - 1.5; }
     if (L.ents.some((d, i) => d.k === 'chaser' && s.e[i * N + S] === 1)) { tx = x + 0.2; tz = 22.5; }
+    // Finish line: close in on the arch; once the results are up, lift the winners above them.
+    if (s.done) { const g = L.ents.find((d) => d.k === 'goal')!; tx = g.x + 0.6; ty = g.y + (this.results ? 0.7 : 2.15); tz = this.results ? 18.4 : 13.2; }
     tz *= Math.max(1, 1.45 / this.aspect);
-    const kx = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide || p.swing >= 0 ? 4 : 1.8));
+    const kx = 1 - Math.exp(-dt * (s.done ? 3.2 : 5)), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide || p.swing >= 0 ? 4 : 1.8));
     this.cx += (tx - this.cx) * kx; this.cy += (ty - this.cy) * ky; this.cz += (tz - this.cz) * (1 - Math.exp(-dt * 2));
     this.shake = Math.max(0, this.shake - dt * 1.6); const sh = this.shake * this.shake * 0.8;
     this.cam.position.set(this.cx + Math.sin(s.t * 71) * sh, this.cy + 2.3 + Math.sin(s.t * 83) * sh, this.cz); this.cam.lookAt(this.cx, this.cy + 0.2, 0); this.focus = this.cz;
     const gx = Math.round(this.cx * 2) / 2, gy2 = Math.round(this.cy * 2) / 2; this.sun.target.position.set(gx, gy2, -1); this.sun.position.set(gx - 9, gy2 + 17, 13); this.lamp.position.set(x + p.face * 0.6, y + 1.6, 1.6);
 
-    this.hero(s, x, y, newPose, dt);
+    this.hero(s, x, y, newPose, dt); this.celebrate(s, x, y);
 
     const half = this.cz * 0.62 * Math.max(1, this.aspect / 1.78) + 3;
     for (const v of this.views) {
@@ -199,18 +208,7 @@ export class Stage {
     let n = 0; const spin = (st / 12) * 2.6;
     for (const i of this.beadIds) { const d = L.ents[i]; if (s.got[i] || Math.abs(d.x - this.cx) > half) continue; this.m4.compose(this.v.set(d.x, d.y + Math.sin(s.t * 3 + d.x) * 0.06, 0), this.q.setFromEuler(this.eul.set(0, spin + d.x * 0.5, 0)), this.sc.set(1, 1, 1)); this.beads.setMatrixAt(n++, this.m4); }
     this.beads.count = n; this.beads.instanceMatrix.needsUpdate = true;
-    this.particles(dt);
-  }
-
-  private particles(dt: number) {
-    let n = 0;
-    this.bits = this.bits.filter((b) => (b.life -= dt) > 0);
-    for (const b of this.bits) {
-      b.vy -= 26 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-      if (b.y < b.floor + b.s * 0.5 && b.vy < 0) { b.y = b.floor + b.s * 0.5; b.vy = 0; b.vx *= 0.7; b.vz *= 0.7; }
-      const k = b.s * Math.min(1, b.life * 4), flat = b.vy === 0 ? 0.5 : 1; this.m4.compose(this.v.set(b.x, b.y, b.z), this.q.identity(), this.sc.set(k * (2 - flat), k * flat, k)); this.bitMesh.setMatrixAt(n, this.m4); this.bitMesh.setColorAt(n++, b.c);
-    }
-    this.bitMesh.count = n; this.bitMesh.instanceMatrix.needsUpdate = true; if (this.bitMesh.instanceColor) this.bitMesh.instanceColor.needsUpdate = true;
+    this.bits.frame(dt, this.ground);
   }
 
   private hero(s: State, x: number, y: number, newPose: boolean, dt: number) {
@@ -247,6 +245,28 @@ export class Stage {
     const sp = g.hat.getObjectByName('spin'); if (sp) sp.rotation.y += p.glide || !ground ? 1.9 : 0.35 + Math.abs(p.vx) * 0.12;
   }
 
+  private ground = (x: number) => this.sim.groundTop(x);
+  results = false; private party = -1; private banner: THREE.Mesh[] = [];
+  /** Everything that happens at the arch, on one clock: walk in, split into all the heroes, letters, confetti. */
+  private celebrate(s: State, x: number, y: number) {
+    if (!s.done) { if (this.banner.length) { this.banner.forEach((m) => this.scene.remove(m)); this.banner = []; } this.rigs.forEach((g) => g.root.scale.setScalar(1)); return; }
+    const t = s.done, d = this.sim.L.ents.find((q) => q.k === 'goal')!, gx = d.x + 0.6, all = [0xff7a1f, 0x59c43b, 0x7a4fd0, 0xffd23f, 0xff4f8b, 0x59d0ff], past = (at: number) => this.party < at && t >= at;
+    if (past(0.95)) { this.burst(x, y + 0.6, 36, all, 8, 0.15); this.shake = 0.4; }
+    for (let q = 0; q < 14; q++) { const at = 1.05 + q * 0.17; if (past(at)) { this.bits.cannon(gx - 5.4, d.y + 0.2, 0.4, 1, 9, all, d.y); this.bits.cannon(gx + 5.4, d.y + 0.2, 0.4, -1, 9, all, d.y); } }
+    if (!this.banner.length) this.banner = letters('SMOOSHED!').map((l) => { const m = mesh(l.g, clay({ vertexColors: true, alive: true, scale: 0.35, bump: 0.8 })); m.userData.x = l.x; m.visible = false; this.scene.add(m); return m; });
+    this.banner.forEach((m, i) => { // each letter drops in, squashes and settles
+      const u = t - 1.15 - i * 0.075, k = Math.floor(t * 12) / 12; m.visible = u > 0; if (u <= 0) return;
+      const fall = Math.max(0, 1 - u / 0.22), w = Math.max(0, u - 0.22), q = 1 - Math.sin(w * 22) * Math.exp(-w * 7) * 0.38; if (past(1.15 + i * 0.075 + 0.22)) this.burst(gx + m.userData.x * 0.64, d.y + 4.3, 3, all, 3, 0.07);
+      m.position.set(gx + m.userData.x * 0.64, d.y + 4.75 + fall * fall * 5 + Math.sin(k * 3 + i * 0.7) * 0.05 - (1 - q) * 0.4, 0.9); m.scale.set(0.64 / Math.sqrt(q), 0.64 * q, 0.64); m.rotation.z = Math.sin(k * 2.2 + i) * 0.04;
+    });
+    if (t > 0.95) {
+      const order = [s.p.hero, ...[0, 1, 2].filter((h) => h !== s.p.hero && s.heroes & (1 << h))], at = order.length === 3 ? [0, -1.75, 1.75] : order.length === 2 ? [-0.9, 0.9] : [0], u = Math.min(1, (t - 0.95) / 0.35), out = 1 - (1 - u) ** 3, pop = u < 1 ? out * (1 + Math.sin(u * Math.PI) * 0.35) : 1;
+      order.forEach((h, i) => { const g = this.rigs[h]; g.root.visible = true; const lift = cheer(g, t, i); g.root.position.set(x + (gx + at[i] - x) * out, y + lift * u, 0.35); g.root.scale.setScalar(i ? pop : 1); });
+      this.rigs[1].arm!.concat(this.rigs[1].fist!).forEach((q) => (q.visible = false));
+    }
+    this.party = t;
+  }
+
   /**
    * Body and elastic arms on a peg. This runs on every frame, not on twos: arms are tied to a fixed point and any lag shows.
    * The body turns around the hands and eases in and out of the turn, so catching and letting go never pop.
@@ -280,7 +300,7 @@ export class Stage {
       [0, 1, 2].forEach((h) => { const q = g.getObjectByName(`h${h}`)!, rig = q.userData.rig as Rig; if (q.userData.hat !== hat) { q.userData.hat = hat; rig.hat.clear(); if (hat) rig.hat.add(hatMesh(hat)); } const b = Math.sin(k * 5 + h * 2.1), hop = Math.max(0, Math.sin(k * 1.3 + h * 2)) ** 12; rig.body.scale.set(1 - b * 0.03, 1 + b * 0.05 + hop * 0.12, 1 - b * 0.03); q.position.y = hop * 0.8; q.position.x = [-1.9, 0, 2][h]; q.rotation.y = mx * 0.5; rig.eyes.forEach((e) => { e.look(mx * 1.4 - (h - 1) * 0.4, my); e.scale.y = Math.sin(k * 0.9 + h * 3) > 0.985 ? 0.15 : 1; }); const sp = rig.hat.getObjectByName('spin'); if (sp) sp.rotation.y += 0.7; });
     }
     const z = 13.5 * Math.max(1, 1.5 / this.aspect), y = this.sim.groundTop(x); this.cam.position.set(x + mx * 0.8, y + 3.6 + my * 0.3, z); this.cam.lookAt(x, y + 2.15, 0); this.focus = z; this.cx = x; this.cy = y + 2; this.sun.target.position.set(x, y, -1); this.sun.position.set(x - 9, y + 17, 13);
-    for (const v of this.views) v.o.visible = false; this.beads.count = 0; this.particles(dt);
+    for (const v of this.views) v.o.visible = false; this.beads.count = 0; this.bits.frame(dt);
   }
   hideMenu() { if (this.menu) this.menu.visible = false; this.cz = 17; }
 }
