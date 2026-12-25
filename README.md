@@ -1,3 +1,50 @@
 # Smoosh
 
-A claymation platformer for the browser: one lump of plasticine, three heroes, ten levels.
+A claymation platformer for the browser. You are one lump of plasticine that can squash itself into three heroes, and each one gets past things the others cannot.
+
+![Title screen](docs/title.png)
+
+| | |
+|---|---|
+| ![Meadow](docs/meadow.png) | ![Kitchen](docs/kitchen.png) |
+| ![Moon](docs/moon.png) | ![Finale](docs/finale.png) |
+
+## Heroes
+
+- **Bop** jumps twice and fits through low gaps.
+- **Noodle** jumps high, floats, rides steam and swings from pink pegs.
+- **Thud** smashes cracked clay, slams the floor and is heavy enough for the purple buttons.
+
+Ten levels, three bosses, three hidden eyes per level, and hats to buy with the beads you collect.
+
+## Play
+
+Needs Node.js 23.6 or newer. On Windows, double-click `Play.cmd`. Anywhere else:
+
+```
+npm install
+npm run build
+npm run preview
+```
+
+| | Keyboard | Gamepad |
+|---|---|---|
+| Run | A D or arrows | Stick or d-pad |
+| Jump (hold to go higher or float) | Space, W, up | A |
+| Slam (Thud) | S, down | X |
+| Change shape | 1 2 3, Q E | LB RB |
+| Pause | Esc | Start |
+
+## How it is made
+
+There are no image, model or sound files. Figures are sculpted from distance fields when the game loads, the clay texture and its fingerprints are generated, and the music is synthesised. Figures are redrawn 12 times a second, like stop motion, while movement stays smooth.
+
+- `src/sim/` holds the rules and the levels: a deterministic simulation that knows nothing about drawing.
+- `src/render/` holds the clay, the figures, the worlds and the camera.
+- `src/audio.ts` holds the sounds and the songs.
+
+## Tests
+
+- `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
+- `node scripts/play.mjs --keys` plays with a real keyboard in Chrome.
+- `node scripts/play.mjs --routes` replays the explorer's runs in the built game. Run `npm test` first.
