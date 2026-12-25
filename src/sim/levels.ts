@@ -95,7 +95,7 @@ function long(): Level {
   o = b.g(9, 0, 0, 1); b.add('lump', o.x + 3, o.y + 3.2, { n: 4 }).add('lump', o.x + 4, o.y + 3.2); 
   // Third secret: a cracked cellar, for when Thud is around.
   g = b.gap(3, -4); 
-  o = b.g(15, 0, 0, 0); b.box(o.x + 6, o.y + 1.4, 9, 2.6); b.cracked(o.x + 5.8, o.y, 1.2, 1); b.eye(o.x + 11, o.y + 0.7, 2); b.beads(o.x + 8, o.y + 0.5, 2); b.add('bounce', o.x + 2.5, o.y);
+  o = b.g(15, 0, 0, 0); b.box(o.x + 6, o.y + 1.4, 9, 2.6); b.cracked(o.x + 5.8, o.y, 1.2, 1); b.hint(o.x + 4.3, o.y, 'later'); b.eye(o.x + 11, o.y + 0.7, 2); b.beads(o.x + 8, o.y + 0.5, 2); b.add('bounce', o.x + 2.5, o.y);
   b.up(4); 
   o = b.g(10, 0, 0.5, 0); b.beads(o.x + 2, o.y + 1.3, 6); b.add('buzz', o.x + 6, o.y + 2.6);
   g = b.gap(14, 0); b.add('peg', g.x + 6, g.y + 5); b.beads(g.x + 7.5, g.y + 5, 5, 1.2, 0.4);

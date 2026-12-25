@@ -30,6 +30,9 @@ for (const s of String(args.shots ?? '').split(',').filter(Boolean)) {
   await page.evaluate((x) => window.__smoosh.run(x), sec); await page.waitForTimeout(500); await page.screenshot({ path: `shots/l${l}-${sec}.png` });
   const q = await state(); console.log(s, `x ${q.x.toFixed(0)} hero ${q.hero} calls ${q.info.calls} tris ${(q.info.triangles / 1000).toFixed(0)}k`);
 }
+if (args.at) { // --at=level:x:y  a still from any spot
+  const [l, x, y] = String(args.at).split(':').map(Number); await page.evaluate((l) => { window.__smoosh.start(l); }, l); await page.waitForTimeout(700); await page.evaluate(([x, y]) => { window.__smoosh.poke((s) => { s.p.x = x; s.p.y = y; s.p.vy = 0; }); window.__smoosh.snap(); }, [x, y]); await page.waitForTimeout(1500); await page.screenshot({ path: 'shots/at.png' });
+}
 if (args.routes) for (let l = 0; l < 10; l++) { // the solver's run, inside the shipped build
   await page.evaluate(([l, r]) => { window.__smoosh.manual(true); window.__smoosh.start(l, r); }, [l, route(l)]); await page.waitForTimeout(500);
   await page.evaluate((x) => window.__smoosh.run(x), route(l).reduce((a, m) => a + m[4], 0) / 60 + 1); const q = await state(); if (!q.done) bad = true; console.log(q.done ? 'ok  ' : 'FAIL', `level ${l + 1} finished in the browser, ${q.t.toFixed(0)} s, ${q.beads} beads`);
