@@ -192,8 +192,10 @@ export function prop(k: string): THREE.BufferGeometry {
 export function letters(text: string, colors = [0xff7a1f, 0x59c43b, 0xffc531, 0xff4f8b, 0x2fb8d9, 0x7a4fd0]): { g: THREE.BufferGeometry; x: number }[] {
   type S = [number, number][]; const arc = (cx: number, cy: number, rx: number, ry: number, a: number, b: number, n = 9): S => Array.from({ length: n + 1 }, (_, i) => { const t = ((a + ((b - a) * i) / n) * Math.PI) / 180; return [cx + Math.cos(t) * rx, cy + Math.sin(t) * ry]; });
   const F: Record<string, S[]> = { S: [[...arc(0.5, 1.1, 0.42, 0.38, 40, 270), ...arc(0.5, 0.36, 0.45, 0.38, 90, -140)]], M: [[[0, 0], [0.1, 1.45], [0.6, 0.55], [1.1, 1.45], [1.2, 0]]], O: [arc(0.55, 0.72, 0.52, 0.72, 0, 360, 16)], H: [[[0.05, 0], [0.05, 1.45]], [[0.9, 0], [0.9, 1.45]], [[0.05, 0.72], [0.9, 0.72]]],
-    E: [[[0.85, 0], [0.08, 0], [0.08, 1.45], [0.85, 1.45]], [[0.08, 0.74], [0.7, 0.74]]], D: [[[0.08, 0], [0.08, 1.45], ...arc(0.3, 0.72, 0.62, 0.73, 80, -80), [0.08, 0]]], '!': [[[0.05, 0.62], [0.05, 1.5]], [[0.05, 0], [0.05, 0.02]]] };
-  const W: Record<string, number> = { S: 1.0, M: 1.2, O: 1.1, H: 0.95, E: 0.9, D: 1.0, '!': 0.1 }, out: { g: THREE.BufferGeometry; x: number }[] = [], r = rng(3);
+    E: [[[0.85, 0], [0.08, 0], [0.08, 1.45], [0.85, 1.45]], [[0.08, 0.74], [0.7, 0.74]]], D: [[[0.08, 0], [0.08, 1.45], ...arc(0.3, 0.72, 0.62, 0.73, 80, -80), [0.08, 0]]], '!': [[[0.05, 0.62], [0.05, 1.5]], [[0.05, 0], [0.05, 0.02]]],
+    0: [arc(0.5, 0.72, 0.42, 0.72, 0, 360, 16)], 1: [[[0.12, 1.12], [0.48, 1.45], [0.48, 0]]], 2: [[...arc(0.5, 1.03, 0.4, 0.42, 160, -35), [0.1, 0], [0.95, 0]]], 3: [[...arc(0.45, 1.08, 0.38, 0.36, 140, -90), ...arc(0.45, 0.36, 0.42, 0.37, 90, -140)]], 4: [[[0.7, 0], [0.7, 1.45], [0.05, 0.45], [0.98, 0.45]]],
+    5: [[[0.9, 1.45], [0.2, 1.45], [0.15, 0.85], ...arc(0.45, 0.45, 0.45, 0.45, 110, -140)]], 6: [[[0.7, 1.45], [0.25, 0.95], ...arc(0.5, 0.44, 0.43, 0.44, 170, 530, 14)]], 7: [[[0.05, 1.45], [0.95, 1.45], [0.4, 0]]], 8: [arc(0.5, 1.08, 0.34, 0.35, 270, 630, 12), arc(0.5, 0.37, 0.42, 0.37, 90, 450, 12)], 9: [[...arc(0.5, 1, 0.42, 0.43, -10, 350, 14), [0.85, 0.5], [0.6, 0]]] };
+  const W: Record<string, number> = { S: 1.0, M: 1.2, O: 1.1, H: 0.95, E: 0.9, D: 1.0, '!': 0.1, 0: 1, 1: 0.6, 2: 1, 3: 0.9, 4: 1, 5: 0.95, 6: 1, 7: 1, 8: 1, 9: 1 }, out: { g: THREE.BufferGeometry; x: number }[] = [], r = rng(3);
   let x = 0;
   [...text].forEach((ch, i) => {
     const c = colors[i % colors.length], tilt = (r() - 0.5) * 0.22, lift = (r() - 0.5) * 0.18;
@@ -204,6 +206,11 @@ export function letters(text: string, colors = [0xff7a1f, 0x59c43b, 0xffc531, 0x
   return out;
 }
 export function title(text: string): THREE.BufferGeometry { return mergeGeometries(letters(text).map((l) => l.g.clone().translate(l.x, 0, 0)))!; }
+
+/** Small pieces of modelling work the road will need, to be done one by one while nothing is moving fast. */
+export function chores(): (() => void)[] {
+  return [...['bush', 'button', 'buttonBase', 'tree', 'flower', 'cherry', 'candy', 'cookie', 'jar', 'mug', 'spoon', 'shroom', 'crystal'].map((n) => () => { prop(n); }), ...['gulpo', 'toaster', 'pin'].map((n) => () => { figure(n); }), ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((n) => () => { letters(n, [0xfff6e6]); }), () => { letters('SMOOSHED!'); }];
+}
 
 /** A dance for winners. t in seconds, i sets who jumps when. Returns how high the figure is off the ground. */
 export function cheer(g: Rig, t: number, i: number): number {

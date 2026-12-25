@@ -5,13 +5,14 @@ import './style.css';
 import * as THREE from 'three';
 import { DT, HP, N, S, Sim, type Input, type State } from './sim/sim.ts';
 import { LEVELS } from './sim/levels.ts';
-import { HATS } from './render/models.ts';
+import { chores, HATS } from './render/models.ts';
+import { MapView } from './render/map.ts';
 import { Post } from './render/post.ts';
 import { Stage } from './render/view.ts';
 import * as snd from './audio.ts';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement, ui = $('#ui'), Q = new URLSearchParams(location.search);
-const COLORS = ['var(--orange)', 'var(--green)', 'var(--violet)'], NAMES = ['Bop', 'Noodle', 'Thud'], WORLD = ['#4fa83a', '#e5678a', '#5d4bc0', '#d8662e'];
+const COLORS = ['var(--orange)', 'var(--green)', 'var(--violet)'], NAMES = ['Bop', 'Noodle', 'Thud'];
 const HINTS: Record<string, string> = {
   move: '<kbd>A</kbd> <kbd>D</kbd> or the arrows to run', jump: '<kbd>Space</kbd> to jump. Hold it to jump higher', double: 'Bop can jump twice: press <kbd>Space</kbd> again in the air',
   tunnel: 'Bop fits through low gaps. The others do not', mushroom: 'Land on a mushroom to fly', noodle: 'You can be Noodle now. Press <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> to change shape',
@@ -37,7 +38,7 @@ let quality = 1;
 const resize = () => { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, 1.5, 1920 / w) * quality; renderer.setPixelRatio(k); renderer.setSize(w, h, false); post.size(Math.round(w * k), Math.round(h * k)); stage.aspect = stage.cam.aspect = w / h; stage.cam.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
-let mode: 'front' | 'play' | 'pause' | 'end' = 'front', level = 0, sim: Sim, st: State, prev = { x: 0, y: 0 }, acc = 0, clock = 0, frontT = 0, slow = 0;
+let mode: 'front' | 'map' | 'play' | 'pause' | 'end' = 'front', level = 0, sim: Sim, st: State, prev = { x: 0, y: 0 }, acc = 0, clock = 0, frontT = 0, slow = 0;
 
 // ---- input
 const held = new Set<string>(); let pick = -1; const touch = { l: false, r: false, j: false, d: false };
@@ -46,6 +47,7 @@ const cycle = (d: number) => { if (!st) return; for (let i = 1; i < 3; i++) { co
 addEventListener('keydown', (e) => {
   snd.wake(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && mode === 'play') e.preventDefault(); if (e.repeat) return; held.add(e.code);
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
+  if (mode === 'map') { if (K.l.includes(e.code)) choose(chosen - 1); if (K.r.includes(e.code)) choose(chosen + 1); if (e.code === 'Escape') front(); }
   if (mode !== 'play') return;
   if (/^Digit[123]$/.test(e.code)) pick = Number(e.code[5]) - 1; if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); cycle(1); } if (e.code === 'KeyQ') cycle(-1);
 });
@@ -55,7 +57,8 @@ const pad = { x: 0, j: false, d: false, was: 0 };
 function readPad() {
   const g = navigator.getGamepads?.().find((q) => q?.connected); if (!g) { pad.x = 0; pad.j = pad.d = false; return; }
   const b = (i: number) => !!g.buttons[i]?.pressed; pad.x = b(14) ? -1 : b(15) ? 1 : Math.abs(g.axes[0]) > 0.3 ? Math.sign(g.axes[0]) : 0; pad.j = b(0); pad.d = b(13) || b(2) || g.axes[1] > 0.6;
-  const now = (b(5) || b(3) ? 1 : 0) | (b(4) ? 2 : 0) | (b(9) ? 4 : 0) | (b(0) ? 8 : 0), edge = now & ~pad.was; pad.was = now;
+  const now = (b(5) || b(3) ? 1 : 0) | (b(4) ? 2 : 0) | (b(9) ? 4 : 0) | (b(0) ? 8 : 0) | (pad.x < 0 ? 16 : 0) | (pad.x > 0 ? 32 : 0), edge = now & ~pad.was; pad.was = now;
+  if (mode === 'map' && edge & 48) choose(chosen + (edge & 16 ? -1 : 1));
   if (edge & 1) cycle(1); if (edge & 2) cycle(-1); if (edge & 4) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); } if (edge & 8 && mode !== 'play') (document.activeElement as HTMLElement)?.click?.();
 }
 const inp: Input = { x: 0, jump: false, down: false, pick: -1 };
@@ -65,6 +68,10 @@ function read() {
   inp.x = (any(K.r) || touch.r ? 1 : 0) - (any(K.l) || touch.l ? 1 : 0) || pad.x; inp.jump = any(K.j) || touch.j || pad.j; inp.down = any(K.d) || touch.d || pad.d; inp.pick = pick; pick = -1;
 }
 
+// The road takes a moment to model: do it in small pieces on the front page, so nobody waits for it later.
+const todo = chores();
+setInterval(() => { if (mode === 'front' && todo.length) todo.shift()!(); }, 90);
+
 // ---- screens
 const eyes = (m: number) => `<span class="ey">${[0, 1, 2].map((i) => `<i class="${m & (1 << i) ? 'on' : ''}"></i>`).join('')}</span>`, mmss = (t: number) => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
 const on = (sel: string, f: (e: HTMLElement) => void) => ui.querySelectorAll<HTMLElement>(sel).forEach((b) => b.addEventListener('click', () => { snd.wake(); snd.sfx('ui'); f(b); }));
@@ -73,22 +80,48 @@ const muteLabel = () => (save.mute ? 'Sound off' : 'Sound on');
 
 function front() {
   mode = 'front'; snd.tension(false); snd.play(0); route = null; load(0); stage.front(true); stage.hat(save.hat);
-  const nextUp = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), n = nextUp < 0 ? 0 : nextUp;
-  ui.innerHTML = `<div class="front"><button class="b" id="maps">Levels</button><button class="b big" id="go" data-f>${Object.keys(save.done).length ? `Play level ${n + 1}` : 'Play'}</button><button class="b" id="hats">Hats</button><button class="b" id="mute">${muteLabel()}</button></div><p class="keys">One lump of clay, three shapes. <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jump, <kbd>S</kbd> slam, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change shape</p>`;
-  $('#go').focus({ preventScroll: true }); on('#go', () => start(n)); on('#maps', maps); on('#hats', hats); on('#mute', (b) => { save.mute = !save.mute; snd.mute(save.mute); keep(); b.textContent = muteLabel(); });
+  const begun = Object.keys(save.done).length > 0;
+  ui.innerHTML = `<div class="front"><button class="b big" id="go" data-f>Play</button><button class="b" id="hats">Hats</button><button class="b" id="mute">${muteLabel()}</button></div><p class="keys">One lump of clay, three shapes. <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jump, <kbd>S</kbd> slam, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change shape</p>`;
+  $('#go').focus({ preventScroll: true }); on('#go', () => (begun || Q.has('unlock') ? fade(() => openMap()) : start(0))); on('#hats', hats); on('#mute', (b) => { save.mute = !save.mute; snd.mute(save.mute); keep(); b.textContent = muteLabel(); });
 }
-function maps() {
-  sheet(`<div class="panel"><div class="row"><h2>Levels</h2><span class="bead d">${save.beads}</span></div><div class="map">${LEVELS.map((l, i) => { const d = save.done[i]; return `<button class="lv" style="--c:${WORLD[l.world]}" data-l="${i}" ${open(i) ? '' : 'disabled'}><span><span class="d">${i + 1}</span><small>${l.name}</small></span><span class="i">${eyes(d?.eyes ?? 0)}<span>${d ? mmss(d.time) : open(i) ? '' : 'Locked'}</span></span></button>`; }).join('')}</div><button class="b" id="back">Back</button></div>`);
-  on('.lv:not([disabled])', (b) => start(Number(b.dataset.l))); on('#back', () => (mode === 'front' ? ui.querySelector('.sheet')!.remove() : front())); ([...ui.querySelectorAll<HTMLElement>('.lv:not([disabled])')].pop())?.focus({ preventScroll: true });
+// The road between levels.
+let map: MapView | null = null, chosen = 0;
+function openMap(o: { at?: number; to?: number; unlock?: boolean } = {}) {
+  const ready = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), at = o.at ?? (ready < 0 ? LEVELS.length - 1 : ready);
+  map ??= new MapView(LEVELS, stage.scene.environment); mode = 'map'; route = null; stage.hideMenu(); snd.tension(false); snd.play(0); chosen = at;
+  map.set({ open, done: (i) => !!save.done[i], eyes: (i) => save.done[i]?.eyes ?? 0, at, hero: st?.p.hero ?? 0, hat: save.hat, closed: o.unlock ? o.to : undefined });
+  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="card" hidden></div>`; on('#home', () => fade(front));
+  map.on = (e, i) => {
+    if (e === 'dot') snd.sfx('stat', i * 1.4); if (e === 'shake') snd.sfx('creak'); if (e === 'hop') snd.sfx('jump', 0); if (e === 'land') snd.sfx('land', 14);
+    if (e === 'unlock') { snd.sfx('smash'); snd.sfx('pick'); toastMsg(`Level ${i + 1} unlocked!`); }
+    if (e === 'ready') { chosen = i; card(); }
+  };
+  if (o.to !== undefined) map.advance(o.to, !!o.unlock); else { card(); if (Object.keys(save.done).length === LEVELS.length && o.at === LEVELS.length - 1) toastMsg('Every level flattened!'); }
 }
+function card() {
+  const e = ui.querySelector<HTMLElement>('.card'); if (!e) return; const l = LEVELS[chosen], d = save.done[chosen]; e.hidden = false;
+  e.innerHTML = `<button class="b" id="pv" aria-label="Previous level" ${chosen > 0 ? '' : 'disabled'}>◀</button><div><small>Level ${chosen + 1}</small><h2>${l.name}</h2><span>${eyes(d?.eyes ?? 0)}${d ? ` best ${mmss(d.time)}` : ' not finished yet'}</span></div><button class="b big" id="pl" data-f>Play</button><button class="b" id="nv" aria-label="Next level" ${chosen < LEVELS.length - 1 && open(chosen + 1) ? '' : 'disabled'}>▶</button>`;
+  on('#pl', () => start(chosen)); on('#pv', () => choose(chosen - 1)); on('#nv', () => choose(chosen + 1)); $('#pl').focus({ preventScroll: true });
+}
+function choose(i: number) {
+  if (!map || map.busy || i < 0 || i >= LEVELS.length) return;
+  if (!open(i)) { map.refuse(i); snd.sfx('nope'); return; }
+  if (i === chosen) return; const from = chosen; chosen = i; ui.querySelector<HTMLElement>('.card')!.hidden = true; map.walk(from, i);
+}
+$('#c').addEventListener('click', (e) => { if (mode !== 'map' || !map) return; const i = map.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (i < 0) return; if (i === chosen && !map.busy) start(i); else choose(i); });
 function hats() {
   sheet(`<div class="panel" style="max-width:620px"><div class="row"><h2>Hats</h2><span class="bead d">${save.beads}</span></div><div class="hats">${HATS.map((h, i) => `<button data-h="${i}" class="${save.hat === i ? 'on' : ''}"><b>${h.name}</b>${save.hat === i ? 'Wearing it' : save.hats.includes(i) ? 'Wear it' : `${h.cost} beads`}</button>`).join('')}</div><button class="b" id="back" data-f>Back</button></div>`);
   on('.hats button', (b) => { const i = Number(b.dataset.h); if (!save.hats.includes(i)) { if (save.beads < HATS[i].cost) { snd.sfx('nope'); return; } save.beads -= HATS[i].cost; save.hats.push(i); snd.sfx('buy'); } save.hat = i; keep(); stage.hat(i); hats(); }); on('#back', () => ui.querySelector('.sheet')!.remove());
 }
 function load(i: number) { const t0 = performance.now(); sim = new Sim(LEVELS[i]); st = sim.init(LEVELS[i].heroes.reduce((m, h) => m | (1 << h), 0) | (route ? 0 : save.heroes)); if (route && Q.has('eyes')) st.heroes = 7; prev = { x: st.p.x, y: st.p.y }; stage.load(sim, st); stage.hat(save.hat); if (Q.has("bot")) console.log(`build level ${i + 1}: ${Math.round(performance.now() - t0)} ms`); }
+/** Runs f behind a quick blackout. */
+let fading = false;
+function fade(f: () => void) {
+  if (fading) return; fading = true; const d = document.createElement('div'); d.className = 'fade'; document.body.append(d); void d.offsetWidth; d.classList.add('on');
+  setTimeout(() => { fading = false; f(); requestAnimationFrame(() => { d.classList.remove('on'); setTimeout(() => d.remove(), 260); }); }, 230);
+}
 function start(i: number) {
-  const f = document.createElement('div'); f.className = 'fade'; ui.append(f); void f.offsetWidth; f.classList.add('on');
-  setTimeout(() => { level = i; load(i); stage.hideMenu(); mode = 'play'; acc = 0; slow = 0; rk = rf = 0; hud(); toastMsg(`${i + 1}. ${LEVELS[i].name}`); snd.tension(false); snd.play(LEVELS[i].world); }, 230);
+  fade(() => { level = i; load(i); stage.hideMenu(); mode = 'play'; acc = 0; slow = 0; rk = rf = 0; hud(); toastMsg(`${i + 1}. ${LEVELS[i].name}`); snd.tension(false); snd.play(LEVELS[i].world); });
 }
 function hud() {
   ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i></span><span class="bead d" id="bd">0</span><span id="ey"></span></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="j" style="right:20px">▲</button></div>`;
@@ -107,13 +140,13 @@ function hudFrame() {
   put('boss', bh, () => { const e = ui.querySelector<HTMLElement>('.boss')!; e.hidden = bh < 0; if (bh >= 0) { const m = L.ents[bi].k === 'pin' ? 5 : 3; e.innerHTML = `<span class="d">${L.name}</span><div>${Array.from({ length: m }, (_, i) => `<i class="${i < bh ? '' : 'off'}"></i>`).join('')}</div>`; } snd.tension(bh >= 0); });
 }
 function toastMsg(t: string) { ui.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast d hud'; d.style.inset = '17% 0 auto'; d.textContent = t; ui.append(d); setTimeout(() => d.remove(), 2200); }
-function pause() { if (mode !== 'play') return; mode = 'pause'; snd.pauseAudio(true); sheet(`<div class="panel s"><h2>Paused</h2><div class="row"><button class="b big" id="re" data-f>Keep going</button></div><div class="row"><button class="b" id="cp">Last flag</button><button class="b" id="ag">Restart</button><button class="b" id="qt">Quit</button></div></div>`); on('#re', resume); on('#cp', () => { resume(); sim.respawn(st); }); on('#ag', () => { resume(); start(level); }); on('#qt', () => { resume(); front(); }); }
+function pause() { if (mode !== 'play') return; mode = 'pause'; snd.pauseAudio(true); sheet(`<div class="panel s"><h2>Paused</h2><div class="row"><button class="b big" id="re" data-f>Keep going</button></div><div class="row"><button class="b" id="cp">Last flag</button><button class="b" id="ag">Restart</button><button class="b" id="qt">Quit</button></div></div>`); on('#re', resume); on('#cp', () => { resume(); sim.respawn(st); }); on('#ag', () => { resume(); start(level); }); on('#qt', () => { resume(); fade(() => openMap({ at: level })); }); }
 function resume() { ui.querySelector('.sheet')?.remove(); mode = 'play'; held.clear(); snd.pauseAudio(false); }
 function finish() {
   mode = 'end'; stage.results = true; const was = save.done[level], best = was && st.t < was.time; if (!route) { save.done[level] = { eyes: (was?.eyes ?? 0) | st.eyes, time: Math.min(was?.time ?? 1e9, st.t) }; save.beads += st.beads; save.heroes |= st.heroes; keep(); }
   const last = level === LEVELS.length - 1, n = [0, 1, 2].filter((i) => st.eyes & (1 << i)).length;
   sheet(`<div class="panel tally"><h2>${last ? 'Rolling Pin flattened!' : `Level ${level + 1} done!`}</h2><div class="stats"><span><b id="r-t">0:00</b>${best ? 'new best!' : 'time'}</span><span><b id="r-b">+0</b>beads</span><span><b class="ey big">${'<i></i>'.repeat(3)}</b>${n === 3 ? 'all eyes!' : 'hidden eyes'}</span></div><div class="row"><button class="b" id="ag">Again</button><button class="b big" id="nx" data-f>Continue</button></div></div>`);
-  ui.querySelector('.sheet')!.classList.add('low'); on('#nx', () => (last ? front() : start(level + 1))); on('#ag', () => start(level));
+  ui.querySelector('.sheet')!.classList.add('low'); on('#nx', () => fade(() => openMap({ at: level, to: last ? undefined : level + 1, unlock: !was && !last }))); on('#ag', () => start(level));
   // Count up, then stamp the eyes one by one.
   const t0 = performance.now(), time = st.t, beads = st.beads, got = st.eyes, el = $('#r-t'), be = $('#r-b'), dots = [...ui.querySelectorAll('.ey.big i')]; let tick = -1, stamped = 0;
   const count = () => {
@@ -142,12 +175,13 @@ function frame(now: number) {
     if (slow > 0) slow -= dt; else if (!manual) { acc = Math.min(acc + dt, 0.1); while (acc >= DT) { acc -= DT; step(); } }
     if (mode === 'play') { hudFrame(); if (st.done > (inp.jump && st.done > 1.2 && !route ? 1.2 : 3.4)) finish(); }
     stage.frame(st, prev, manual ? 1 : acc / DT, dt);
-  } else if (mode === 'front') { frontT += dt; stage.frontFrame(frontT, dt, mx, my, 9, save.hat); }
+  } else if (mode === 'map') map!.frame(dt, innerWidth / innerHeight);
+  else if (mode === 'front') { frontT += dt; stage.frontFrame(frontT, dt, mx, my, 9, save.hat); }
   if (mode !== 'pause') draw();
   // Give up resolution before giving up smoothness.
   times.push(dt); if (times.length >= 90) { const m = [...times].sort((a, b) => a - b)[45]; times.length = 0; if (!manual && !document.hidden) { if (m > 1 / 45 && quality > 0.55) { quality *= 0.85; good = 0; resize(); } else if (m < 1 / 57 && quality < 1 && ++good > 8) { quality = Math.min(1, quality / 0.92); good = 0; resize(); } } }
 }
-function draw() { renderer.info.reset(); post.render(stage.scene, stage.cam, stage.focus, 3.2, stage.world.look.exposure, Math.floor(clock / 83)); }
+function draw() { renderer.info.reset(); if (mode === 'map') { post.render(map!.scene, map!.cam, map!.focus, 4.2, map!.exposure, Math.floor(clock / 83)); return; } post.render(stage.scene, stage.cam, stage.focus, 3.2, stage.world.look.exposure, Math.floor(clock / 83)); }
 let manual = false;
 
 const boot = performance.now(); if (Q.has('bot')) console.log(`build engine: ${Math.round(boot)} ms after navigation`);
@@ -155,6 +189,6 @@ front(); if (Q.has('bot')) { console.log(`build front: ${Math.round(performance.
 requestAnimationFrame((t) => { clock = t; frame(t); });
 // For scripts/play.mjs: load a level, replay a route the solver found, jump to a moment.
 Object.assign(window, { __smoosh: {
-  start: (i: number, r?: number[][]) => { route = r ?? null; rk = rf = 0; start(i); }, state: () => ({ mode, level, t: st.t, x: st.p.x, y: st.p.y, hero: st.p.hero, hp: st.p.hp, eyes: st.eyes, beads: st.beads, falls: st.falls, done: st.done, quality, info: { ...renderer.info.render } }),
-  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), maps, hats, save,
+  start: (i: number, r?: number[][]) => { route = r ?? null; rk = rf = 0; start(i); }, state: () => ({ mode, level, t: st.t, x: st.p.x, y: st.p.y, hero: st.p.hero, hp: st.p.hp, eyes: st.eyes, beads: st.beads, falls: st.falls, done: st.done, chosen, busy: map?.busy ?? false, quality, info: { ...renderer.info.render } }),
+  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), maps: () => openMap(), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
 } });

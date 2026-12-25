@@ -33,6 +33,12 @@ for (const s of String(args.shots ?? '').split(',').filter(Boolean)) {
 if (args.at) { // --at=level:x:y  a still from any spot
   const [l, x, y] = String(args.at).split(':').map(Number); await page.evaluate((l) => { window.__smoosh.start(l); }, l); await page.waitForTimeout(700); await page.evaluate(([x, y]) => { window.__smoosh.poke((s) => { s.p.x = x; s.p.y = y; s.p.vy = 0; }); window.__smoosh.snap(); }, [x, y]); await page.waitForTimeout(1500); await page.screenshot({ path: 'shots/at.png' });
 }
+if (args.advance) { // --advance=1:0.4,1.8,...  stills of the road after finishing a level
+  const [l, ts] = String(args.advance).split(':'); await page.waitForTimeout(4500); await page.evaluate((l) => { const s = window.__smoosh.save; s.done = {}; for (let i = 0; i <= l; i++) s.done[i] = { eyes: (i * 3 + 5) % 8, time: 60 + i * 7 }; const t = performance.now(); window.__smoosh.advance(l); console.log(`build map: ${Math.round(performance.now() - t)} ms`); }, Number(l)); const t0 = Date.now();
+  for (const t of ts.split(',').map(Number)) { await page.waitForTimeout(Math.max(0, t * 1000 - (Date.now() - t0))); await page.screenshot({ path: `shots/road-${l}-${t}${args.touch ? '-touch' : ''}.png` }); }
+  const ms = await page.evaluate(() => new Promise((ok) => { const a = []; let p = performance.now(); const f = (t) => { a.push(t - p); p = t; if (a.length > 240) ok(a.slice(5).sort((x, y) => x - y)); else requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+  const q = await state(); console.log(`road: median ${(1000 / ms[ms.length >> 1]).toFixed(0)} fps, worst 5% ${(1000 / ms[Math.floor(ms.length * 0.95)]).toFixed(0)} fps, resolution ${q.quality.toFixed(2)}`); console.log('road', q.chosen + 1, 'busy', q.busy, `calls ${q.info.calls} tris ${(q.info.triangles / 1000).toFixed(0)}k`);
+}
 if (args.finish) { // --finish=level:0.3,1.2,...  stills of the celebration, seconds after touching the arch, in real time
   const [l, ts] = String(args.finish).split(':'); await page.evaluate((l) => { window.__smoosh.start(l); }, Number(l)); await page.waitForTimeout(900);
   await page.evaluate(() => window.__smoosh.poke((s, m) => { const g = m.L.ents.find((d) => d.k === 'goal'); Object.assign(s.p, { x: g.x - 3, y: g.y + 0.1, cp: -1 }); s.heroes = 7; s.eyes = 5; s.beads = 47; window.__smoosh.snap(); })); await page.keyboard.down('KeyD');
@@ -50,7 +56,7 @@ if (args.fps) for (const l of String(args.fps).split(',').map(Number)) {
 }
 if (args.keys) {
   const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad = true; };
-  await page.evaluate(() => { const s = window.__smoosh.save; Object.assign(s, { done: {}, beads: 0, heroes: 1 }); });
+  await page.evaluate(() => localStorage.clear()); await page.goto(`${url}?bot&mute`); await page.waitForFunction(() => window.__smoosh); // a new player, nothing unlocked
   await page.click('#go'); await page.waitForTimeout(900); let a = await state(); ok('level 1 starts', a.mode === 'play' && a.level === 0);
   await page.keyboard.down('KeyD'); await page.waitForTimeout(900); let b = await state(); ok('D runs right', b.x > a.x + 3);
   await page.keyboard.down('Space'); await page.waitForTimeout(180); const c = await state(); ok('Space jumps', c.y > b.y + 0.6); await page.keyboard.up('Space'); await page.keyboard.up('KeyD');
@@ -62,6 +68,13 @@ if (args.keys) {
   }
   await page.evaluate(() => window.__smoosh.poke((s, m) => { s.p.x = m.L.end - 6; s.p.y = 60; s.p.cp = -1; for (const g of m.L.grounds) if (g.x1 === m.L.end) s.p.y = g.ys[0] + 1; })); await page.waitForSelector('#nx', { timeout: 9000 }); ok('goal shows the result', (await state()).mode === 'end');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('smoosh.v1'))); ok('progress is saved', !!saved.done[0]); await page.screenshot({ path: 'shots/end.png' });
-  await page.click('#nx'); await page.waitForTimeout(900); ok('next level', (await state()).level === 1);
+  const is = (f, n, ms = 9000) => page.waitForFunction(f, null, { timeout: ms }).then(() => ok(n, true), () => ok(n, false));
+  await page.click('#nx'); await is(() => window.__smoosh.state().mode === 'map', 'Continue opens the road'); await is(() => document.querySelector('.toast')?.textContent === 'Level 2 unlocked!', 'level 2 is announced');
+  await is(() => window.__smoosh.state().chosen === 1 && document.querySelector('#pl'), 'the hero walks to level 2'); await page.screenshot({ path: 'shots/road.png' });
+  await page.keyboard.press('ArrowLeft'); await is(() => window.__smoosh.state().chosen === 0 && !window.__smoosh.state().busy, 'left arrow goes back'); await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await is(() => window.__smoosh.state().chosen === 1 && !window.__smoosh.state().busy, 'right arrow returns');
+  await page.waitForTimeout(200); await page.keyboard.press('ArrowRight'); await page.waitForTimeout(500); ok('level 3 stays locked', (await state()).chosen === 1);
+  const spot = (i) => page.evaluate((i) => { let n = 0, sx = 0, sy = 0; for (let x = -1; x < 1; x += 0.02) for (let y = -1; y < 1; y += 0.02) if (window.__smoosh.pick(x, y) === i) { n++; sx += x; sy += y; } return [(sx / n + 1) / 2, (1 - sy / n) / 2]; }, i);
+  await page.waitForTimeout(500); const [cx, cy] = await spot(0); await page.mouse.click(cx * w, cy * h); await is(() => window.__smoosh.state().chosen === 0 && !window.__smoosh.state().busy, 'clicking level 1 walks there'); await page.waitForTimeout(300); await page.keyboard.press('ArrowRight'); await is(() => window.__smoosh.state().chosen === 1 && !window.__smoosh.state().busy, 'and back'); await page.waitForTimeout(300);
+  await page.keyboard.press('Enter'); await is(() => window.__smoosh.state().mode === 'play' && window.__smoosh.state().level === 1, 'Enter plays level 2');
 }
 await browser.close(); server.httpServer.close(); process.exit(bad ? 1 : 0);

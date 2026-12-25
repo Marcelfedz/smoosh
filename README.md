@@ -15,6 +15,10 @@ A claymation platformer for the browser. You are one lump of plasticine that can
 - **Noodle** jumps high, floats, rides steam and swings from pink pegs.
 - **Thud** smashes cracked clay, slams the floor and is heavy enough for the purple buttons.
 
+A road joins the ten levels: finish one and the next padlock bursts open.
+
+![The road](docs/road.png)
+
 Ten levels, three bosses, three hidden eyes per level, and hats to buy with the beads you collect.
 
 ## Play
