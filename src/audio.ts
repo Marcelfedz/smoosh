@@ -43,7 +43,9 @@ export function sfx(k: string, v = 0) {
     case 'check': [0, 7, 12].forEach((n, i) => tone(392 * 2 ** (n / 12), 392 * 2 ** (n / 12), 0.22, 0.25, 'triangle', i * 0.08)); break;
     case 'button': tone(220, 160, 0.08, 0.4, 'square'); tone(520, 780, 0.2, 0.25, 'triangle', 0.1); break;
     case 'bounce': case 'boing': tone(160, 720, 0.24, 0.45, 'sine'); tone(320, 1200, 0.2, 0.15, 'triangle', 0.02); break;
-    case 'grab': tone(320, 520, 0.08, 0.3, 'square'); break;
+    case 'grab': tone(230, 560, 0.1, 0.32, 'triangle'); tone(560, 330, 0.12, 0.2, 'sine', 0.09); break;
+    case 'hoist': tone(260, 520, 0.12, 0.3, 'triangle'); break;
+    case 'fling': tone(210, 820, 0.2, 0.42, 'triangle'); tone(420, 1300, 0.14, 0.12, 'sine', 0.03); break;
     case 'glide': hiss(500, 1, 0.3, 0.14, 0, 'bandpass', fx, 1200); break;
     case 'creak': hiss(1200, 9, 0.25, 0.4, 0, 'bandpass', fx, 600); break;
     case 'stab': tone(1300, 900, 0.16, 0.2, 'triangle'); hiss(2200, 2, 0.08, 0.3); break;

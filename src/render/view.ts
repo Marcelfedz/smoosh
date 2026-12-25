@@ -18,7 +18,7 @@ export class Stage {
   private bits: Bit[] = []; private bitMesh: THREE.InstancedMesh; private bitN = 0;
   private cx = 0; private cy = 0; private cz = 19; shake = 0; private sq = 0; private sqv = 0; private lean = 0; private yaw = 0.7; private walk = 0; private pose = 0; private tick = -1;
   private m4 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private sc = new THREE.Vector3(); private eul = new THREE.Euler();
-  focus = 19; aspect = 16 / 9; blink = 0; private ghost = 0; menu: THREE.Group | null = null;
+  focus = 19; aspect = 16 / 9; blink = 0; private ghost = 0; private hang = 0; private hangA = 0; private peg = new THREE.Vector3(); private reach = 0; menu: THREE.Group | null = null;
 
   constructor(renderer: THREE.WebGLRenderer) {
     // Two soft boxes reflected in the clay.
@@ -28,7 +28,8 @@ export class Stage {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 5;
     Object.assign(this.sun.shadow.camera, { left: -19, right: 19, top: 13, bottom: -13, near: 1, far: 60 });
     this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp, this.dyn);
-    this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.visible = false; this.scene.add(g.root); g.arm?.forEach((a) => this.scene.add(a)); return g; });
+    this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.visible = false; g.root.rotation.order = 'ZYX'; // lean on screen first, then turn: otherwise a hanging body leans away from its arms
+      this.scene.add(g.root); g.arm?.forEach((a) => this.scene.add(a)); g.fist?.forEach((a) => this.scene.add(a)); return g; });
     this.bitMesh = new THREE.InstancedMesh(tint(new THREE.IcosahedronGeometry(1, 2), 0xffffff), clay({ vertexColors: true, scale: 0.6 }), 260);
     this.bitMesh.castShadow = true; this.bitMesh.frustumCulled = false; this.bitMesh.count = 0; this.bitMesh.setColorAt(0, new THREE.Color(1, 1, 1)); this.scene.add(this.bitMesh);
   }
@@ -74,7 +75,10 @@ export class Stage {
       case 'spikes': { const w = d.w ?? 1; for (let q = 0; q < Math.round(w / 0.5); q++) for (const z of [-0.6, 0.15]) { const m = add(prop('spike')); m.position.set(0.25 + q * 0.5, 0, z); m.rotation.z = Math.sin(q * 9 + z) * 0.12; } g.position.set(d.x, d.y, 0); break; }
       case 'burner': { add(prop('burner')); const f = add(prop('flame'), hot(1.3)); f.castShadow = false; f.position.y = 0.1; g.position.set(d.x, d.y, 0); up = (_e, _o, t) => { const k = Sim.burnerOn(d, t), st = Math.floor(t * 12); f.visible = k > 0; const h = k === 2 ? 1.45 + Math.sin(st * 2.1) * 0.15 : 0.22 + (st % 2) * 0.08; f.scale.set(k === 2 ? 1.05 + Math.sin(st * 1.7) * 0.08 : 0.5, h, 1); }; break; }
       case 'cutter': { const m = add(prop('cutter'), clay({ vertexColors: true, rough: 0.25 })); add(tint(new THREE.CylinderGeometry(0.035, 0.035, d.w ?? 3, 6).translate(0, (d.w ?? 3) / 2, 0), 0xfff0d8)); up = (_e, _o, t) => { const [x, y] = Sim.cutterPos(d, t); g.position.set(x, y, 0); g.rotation.z = Math.atan2(d.x - x, d.y - y) * -1; m.rotation.z = Math.sin(t * 2) * 0.2; }; wide = 8; break; }
-      case 'peg': add(prop('peg')); g.position.set(d.x, d.y, 0); break;
+      case 'peg': { // swells when Noodle can catch it, and gives when caught
+        const m = add(prop('peg')); let k = 0, w = 0, was = false; g.position.set(d.x, d.y, 0);
+        up = (_e, _o, t, s) => { const p = s.p, on = p.swing === i, near = p.hero === 1 && p.on === -2 && p.last !== i && Math.hypot(p.x - d.x, p.y + 1.5 - d.y) < 5; k += ((near && !on ? 1 : 0) - k) * 0.15; if (on !== was) w = 1; was = on; w *= 0.93; const q = 1 + k * (0.18 + Math.sin(t * 11) * 0.07) + Math.sin(w * 22) * w * 0.16; m.scale.set(q, q, 1); g.position.y = d.y - (on ? 0.06 + Math.abs(p.angv) * 0.012 : 0); }; break;
+      }
       case 'steam': {
         const n = 11, w = d.w ?? 2, h = d.h ?? 6, m = new THREE.InstancedMesh(tint(new THREE.IcosahedronGeometry(0.42, 2), 0xffffff), clay({ vertexColors: true, alive: false, glow: 0.18, scale: 0.4 }), n); m.frustumCulled = false; g.add(m); g.position.set(d.x, d.y, -0.7);
         up = (_e, _o, t) => { const st = Math.floor(t * 12) / 12; for (let q = 0; q < n; q++) { const u = (q / n + st * 0.42) % 1, k = Math.sin(Math.min(1, u * 1.15) * Math.PI) * (0.55 + (q % 3) * 0.3); this.m4.compose(this.v.set(Math.sin(q * 2.4 + st) * w * 0.38, u * h, Math.cos(q * 1.9) * 0.5), this.q.identity(), this.sc.set(k, k * 0.85, k * 0.7)); m.setMatrixAt(q, this.m4); } m.instanceMatrix.needsUpdate = true; }; wide = 4; break;
@@ -138,6 +142,9 @@ export class Stage {
   events(ev: Sim['ev'], s: State) {
     const C = [0xff7a1f, 0x59c43b, 0x7a4fd0], me = C[s.p.hero], K = this.world.look, dust = [K.top, K.topDark];
     for (const e of ev) switch (e.k) {
+      case 'grab': this.sqv += 7; this.burst(e.x, e.y, 5, [0xff4f8b, 0xffd76b], 2.6, 0.07); break;
+      case 'hoist': this.sqv += 6; this.burst(e.x, e.y, 4, dust, 2, 0.07); break;
+      case 'fling': this.sqv += 8; this.burst(e.x, e.y + 1.4, 8, [0x59c43b, 0xb9ec7a], 4, 0.09); break;
       case 'jump': case 'djump': this.sqv += 5; if (e.k === 'djump') this.burst(e.x, e.y, 6, [me, 0xfff0d8], 3, 0.09); else this.burst(e.x, e.y, 3, dust, 2, 0.08); break;
       case 'land': this.sqv -= Math.min(9, e.v * 0.45); if (e.v > 9) this.burst(e.x, e.y + 0.1, 5, dust, 3, 0.09); break;
       case 'pound': this.sqv -= 11; this.shake = 0.45; this.burst(e.x, e.y + 0.1, 20, [...dust, 0x7a4fd0], 8, 0.14); break;
@@ -162,7 +169,7 @@ export class Stage {
 
   /** a: how far between the previous and the current simulation step we are. */
   frame(s: State, prev: { x: number; y: number }, a: number, dt: number) {
-    const p = s.p, L = this.sim.L, st = Math.floor(s.t * 12), H = HEROES[p.hero];
+    const p = s.p, L = this.sim.L, st = Math.floor(s.t * 12);
     const newPose = st !== this.tick; this.tick = st;
     if (newPose) { boil.value.set((st * 0.37) % 1, (st * 0.71) % 1, (st * 0.53) % 1).multiplyScalar(0.35); boilStep.value = st % 60; }
     const jump = Math.abs(p.x - prev.x) + Math.abs(p.y - prev.y) > 3, x = jump ? p.x : prev.x + (p.x - prev.x) * a, y = jump ? p.y : prev.y + (p.y - prev.y) * a;
@@ -171,15 +178,17 @@ export class Stage {
     let tx = x + p.face * 1.3 + p.vx * 0.22, ty = y + 1.75, tz = 17;
     const boss = this.views.find((v) => ['gulpo', 'toaster', 'pin'].includes(v.d.k) && s.e[v.i * N + S] > 0 && s.e[v.i * N + S] !== 5);
     if (boss) { tx = (boss.d.a! + boss.d.b!) / 2 * 0.65 + x * 0.35; ty = boss.d.y + 4; tz = 24.5; }
+    // Hold still on the peg: following the swing would make the whole world sway.
+    if (p.swing >= 0) { const d = L.ents[p.swing]; tx = d.x + p.face * 2; ty = d.y - 1.5; }
     if (L.ents.some((d, i) => d.k === 'chaser' && s.e[i * N + S] === 1)) { tx = x + 0.2; tz = 22.5; }
     tz *= Math.max(1, 1.45 / this.aspect);
-    const kx = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide ? 4 : 1.8));
+    const kx = 1 - Math.exp(-dt * 5), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide || p.swing >= 0 ? 4 : 1.8));
     this.cx += (tx - this.cx) * kx; this.cy += (ty - this.cy) * ky; this.cz += (tz - this.cz) * (1 - Math.exp(-dt * 2));
     this.shake = Math.max(0, this.shake - dt * 1.6); const sh = this.shake * this.shake * 0.8;
     this.cam.position.set(this.cx + Math.sin(s.t * 71) * sh, this.cy + 2.3 + Math.sin(s.t * 83) * sh, this.cz); this.cam.lookAt(this.cx, this.cy + 0.2, 0); this.focus = this.cz;
     const gx = Math.round(this.cx * 2) / 2, gy2 = Math.round(this.cy * 2) / 2; this.sun.target.position.set(gx, gy2, -1); this.sun.position.set(gx - 9, gy2 + 17, 13); this.lamp.position.set(x + p.face * 0.6, y + 1.6, 1.6);
 
-    this.hero(s, x, y, newPose, dt, H.h);
+    this.hero(s, x, y, newPose, dt);
 
     const half = this.cz * 0.62 * Math.max(1, this.aspect / 1.78) + 3;
     for (const v of this.views) {
@@ -204,9 +213,9 @@ export class Stage {
     this.bitMesh.count = n; this.bitMesh.instanceMatrix.needsUpdate = true; if (this.bitMesh.instanceColor) this.bitMesh.instanceColor.needsUpdate = true;
   }
 
-  private hero(s: State, x: number, y: number, newPose: boolean, dt: number, h: number) {
+  private hero(s: State, x: number, y: number, newPose: boolean, dt: number) {
     const p = s.p, ground = p.on !== -2;
-    this.rigs.forEach((g, i) => { g.root.visible = i === p.hero && p.dead <= 0 && !(p.inv > 0 && p.inv < 1.45 && Math.floor(s.t * 16) % 2 === 0 && !s.done); g.arm?.forEach((q) => (q.visible = false)); });
+    this.rigs.forEach((g, i) => { g.root.visible = i === p.hero && p.dead <= 0 && !(p.inv > 0 && p.inv < 1.45 && Math.floor(s.t * 16) % 2 === 0 && !s.done); });
     const g = this.rigs[p.hero], k = p.hero;
     // A damped spring for squash and stretch.
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq += this.sqv * dt; this.sq = Math.max(-0.6, Math.min(0.45, this.sq));
@@ -214,13 +223,13 @@ export class Stage {
     this.ghost += dt; if (this.blink > 0) this.blink -= dt; else if (r() < dt * 0.35) this.blink = 0.13;
     const wy = s.done ? 0 : p.face * 0.92; this.yaw += (wy - this.yaw) * (1 - Math.exp(-dt * 16));
     this.lean += ((ground ? -p.vx * 0.022 : -p.vx * 0.014) - this.lean) * (1 - Math.exp(-dt * 12));
-    g.root.position.set(x, y, 0);
+    this.hanging(s, x, y, dt);
     if (!newPose) return; // everything below is held for a whole drawing
     this.pose++;
     const w = this.walk, run = ground ? Math.min(1, Math.abs(p.vx) / 4) : 0, idle = Math.sin(this.ghost * 3.2) * 0.025 * (1 - run);
     let sy = 1 + this.sq + idle + (ground ? 0 : Math.max(-0.12, Math.min(0.16, p.vy * 0.012))), sx: number;
     if (p.glide) sy = 0.8; if (p.pound === 1) sy = 0.82; sx = 1 / Math.sqrt(Math.max(0.35, sy)); if (p.glide) sx = 1.32;
-    g.root.rotation.y = this.yaw; g.body.rotation.set(0, 0, 0); g.root.rotation.z = p.swing >= 0 ? p.ang * 0.8 : 0;
+    g.root.rotation.y = this.yaw; g.body.rotation.set(0, 0, 0);
     g.body.rotation.x = Math.min(0.35, Math.abs(this.lean) * 1.5) * (Math.sign(p.vx) === p.face ? 1 : -1); if (p.pound === 1) g.body.rotation.x = -0.15;
     g.body.scale.set(sx, sy, sx); g.body.position.y = run * Math.abs(Math.sin(w)) * 0.09 + (p.glide ? 0.12 : 0);
     if (s.done && ground) { const j = Math.abs(Math.sin(this.ghost * 6)); g.body.position.y = j * 0.35; }
@@ -232,11 +241,30 @@ export class Stage {
     g.hands.forEach((q, i) => {
       const sgn = i ? 1 : -1, a = w + (i ? 0 : Math.PI); q.position.set(sgn * bx, by + idle, 0.1 + run * Math.sin(a) * 0.28);
       if (!ground) q.position.set(sgn * (bx + 0.1), by + (p.vy > 0 ? 0.22 : 0.42), 0.05); if (p.glide) q.position.set(sgn * (bx + 0.35), 1.15 + Math.sin(this.ghost * 14) * 0.05, 0); if (p.pound === 1) q.position.set(sgn * bx * 0.8, by + 0.62, 0.15);
-      if (p.swing >= 0) q.position.set(sgn * 0.12, 1.5, 0.05); if (s.done && ground) q.position.set(sgn * (bx + 0.05), by + 0.65, 0.1);
+      if (s.done && ground) q.position.set(sgn * (bx + 0.05), by + 0.65, 0.1);
     });
-    if (k === 1 && p.swing >= 0) { const d = this.sim.L.ents[p.swing]; g.arm!.forEach((m, i) => { const ox = x + (i ? 0.13 : -0.13), oy = y + h * 0.62; m.visible = true; m.position.set(ox, oy, 0.12); const dx = d.x - ox, dy = d.y - oy; m.scale.set(1, Math.hypot(dx, dy), 1); m.rotation.z = -Math.atan2(dx, dy); }); g.hands.forEach((q) => (q.visible = false)); } else g.hands.forEach((q) => (q.visible = true));
     g.eyes.forEach((e) => { e.look(0.25, p.vy > 3 ? 0.5 : p.vy < -5 ? -0.6 : 0); e.scale.y = this.blink > 0 && !s.done ? 0.15 : p.inv > 1 ? 1.25 : 1; });
     const sp = g.hat.getObjectByName('spin'); if (sp) sp.rotation.y += p.glide || !ground ? 1.9 : 0.35 + Math.abs(p.vx) * 0.12;
+  }
+
+  /**
+   * Body and elastic arms on a peg. This runs on every frame, not on twos: arms are tied to a fixed point and any lag shows.
+   * The body turns around the hands and eases in and out of the turn, so catching and letting go never pop.
+   */
+  private hanging(s: State, x: number, y: number, dt: number) {
+    const p = s.p, g = this.rigs[p.hero], on = p.swing >= 0 && p.hero === 1, H = HEROES[1].h, noodle = this.rigs[1];
+    if (on) { const d = this.sim.L.ents[p.swing]; this.peg.set(d.x, d.y, 0.32); this.hangA = Math.atan2(x - d.x, d.y - y - H); }
+    this.hang += ((on ? 1 : 0) - this.hang) * (1 - Math.exp(-dt * (on ? 14 : 11))); this.reach = Math.max(0, Math.min(1, this.reach + (on ? dt / 0.07 : -dt / 0.11)));
+    if (p.hero !== 1 || p.dead > 0) { this.hang = 0; this.reach = 0; }
+    const a = this.hangA * this.hang, h = p.hero === 1 ? H : 0; g.root.rotation.z = a; g.root.position.set(x + Math.sin(a) * h, y + (1 - Math.cos(a)) * h, 0);
+    const show = this.reach > 0 && noodle.root.visible; noodle.hands.forEach((q) => (q.visible = !show)); noodle.arm!.forEach((q) => (q.visible = show)); noodle.fist!.forEach((q) => (q.visible = show));
+    if (!show) return;
+    const c = Math.cos(a), sn = Math.sin(a), rx = g.root.position.x, ry = g.root.position.y, sh = 0.98 * g.body.scale.y + g.body.position.y;
+    [-1, 1].forEach((side, i) => {
+      const lx = side * 0.24, ax = rx + lx * c - sh * sn, ay = ry + lx * sn + sh * c, tx = ax + (this.peg.x + side * 0.17 - ax) * this.reach, ty = ay + (this.peg.y + 0.05 - ay) * this.reach, tz = 0.12 + (this.peg.z - 0.12) * this.reach;
+      const m = noodle.arm![i], len = Math.max(0.05, Math.hypot(tx - ax, ty - ay)), thin = Math.min(1.5, 1.35 / Math.sqrt(len + 0.3)); m.position.set(ax, ay, 0.12); m.scale.set(thin, len, thin); m.rotation.set(0, 0, -Math.atan2(tx - ax, ty - ay));
+      const f = noodle.fist![i]; f.position.set(tx, ty, tz); f.rotation.z = m.rotation.z;
+    });
   }
 
   /** The three heroes and the title, for the front page. */

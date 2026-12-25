@@ -26,7 +26,7 @@ function grin(to: THREE.Object3D, w: number, y: number, z: number, teeth = false
   const m = mesh(once(`grin${w}${teeth}`, () => { const s = new THREE.Shape(); s.moveTo(-w, 0); s.quadraticCurveTo(0, -w * 0.3, w, 0); s.quadraticCurveTo(w * 0.75, -w * 1.15, 0, -w * 1.2); s.quadraticCurveTo(-w * 0.75, -w * 1.15, -w, 0); const o = [tint(new THREE.ExtrudeGeometry(s, { depth: 0.02, bevelEnabled: true, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 2, curveSegments: 8 }), INK), tint(new THREE.SphereGeometry(w * 0.45, 12, 8).scale(1.1, 0.55, 0.3).translate(0, -w * 0.85, 0.03), 0xff5a6a)]; if (teeth) for (const q of [-0.5, 0.5]) o.push(tint(new THREE.SphereGeometry(w * 0.22, 10, 8).scale(1, 1.3, 0.5).translate(q * w, -w * 0.28, 0.035), WHITE)); return mergeGeometries(o)!; }));
   m.position.set(0, y, z + 0.03); m.rotation.x = -0.12; to.add(m);
 }
-export interface Rig { root: THREE.Group; body: THREE.Group; eyes: Eye[]; feet: THREE.Mesh[]; hands: THREE.Mesh[]; hat: THREE.Group; height: number; arm?: THREE.Mesh[] }
+export interface Rig { root: THREE.Group; body: THREE.Group; eyes: Eye[]; feet: THREE.Mesh[]; hands: THREE.Mesh[]; hat: THREE.Group; height: number; arm?: THREE.Mesh[]; fist?: THREE.Mesh[] }
 
 export function hero(h: number): Rig {
   const root = new THREE.Group(), body = new THREE.Group(), hat = new THREE.Group(); root.add(body);
@@ -62,6 +62,7 @@ export function hero(h: number): Rig {
   body.add(hat);
   const rig: Rig = { root, body, eyes, feet, hands, hat, height: [0.9, 1.5, 1.15][h] };
   if (h === 1) rig.arm = [0, 1].map(() => { const m = mesh(once('arm', () => tint(new THREE.CylinderGeometry(0.06, 0.075, 1, 10, 3).translate(0, 0.5, 0), 0x59c43b))); m.visible = false; return m; });
+  if (h === 1) rig.fist = [0, 1].map(() => { const m = mesh(once('fist', () => sculpt([{ t: 'e', p: [0, 0, 0], r: [0.15, 0.13, 0.13], c: 0x59c43b }, { t: 'c', a: [-0.08, 0.06, 0.08], b: [0.08, 0.06, 0.08], r: 0.05, c: 0x59c43b, k: 0.04 }], 0.03))); m.visible = false; return m; });
   return rig;
 }
 

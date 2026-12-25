@@ -31,7 +31,7 @@ export const HEROES = [
 export interface Player {
   x: number; y: number; vx: number; vy: number; hero: number; face: number; on: number; // on: -2 air, -1 static, >=0 entity
   coy: number; buf: number; dj: number; glide: number; pound: number; swing: number; ang: number; angv: number; cd: number;
-  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; // fly: thrown by a mushroom, full height whatever the button does
+  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; rope: number; hung: number; last: number; flung: number; // flung: keeps the speed of the throw until something ends it; rope: arm length; hung: time on the peg; last: peg just left; fly: thrown by a mushroom, full height whatever the button does
 }
 export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array; gates: number; heroes: number; beads: number; eyes: number; falls: number; done: number }
 
@@ -85,7 +85,7 @@ export class Sim {
     const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
     return {
       t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
-      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0 },
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0 },
     };
   }
   clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
@@ -153,18 +153,20 @@ export class Sim {
     if (inp.pick >= 0 && inp.pick !== p.hero && s.heroes & (1 << inp.pick)) this.morph(s, inp.pick);
     const H = HEROES[p.hero];
 
-    if (p.swing >= 0) this.swing(s, inp, jumpEdge);
+    if (p.swing >= 0) this.swing(s, inp);
     else {
       const ix = p.lock > 0 ? 0 : clamp(inp.x, -1, 1);
       if (ix) p.face = Math.sign(ix);
       const ground = p.on !== -2;
       if (p.pound !== 1) {
         const acc = H.acc * (ground ? 1 : 0.72) * (ix && Math.sign(ix) !== Math.sign(p.vx) ? 1.5 : 1);
-        p.vx = toward(p.vx, ix * H.run, (ix ? acc : p.lock > 0 ? 6 : ground ? 58 : 22) * DT);
+        if (ground || !ix || p.glide) p.flung = 0;
+        const keep = p.flung && Math.sign(ix) === Math.sign(p.vx) && Math.abs(p.vx) > H.run;
+        if (!keep) p.vx = toward(p.vx, ix * H.run, (ix ? acc : p.lock > 0 ? 6 : ground ? 58 : 22) * DT);
       } else p.vx = toward(p.vx, ix * 2, 60 * DT);
 
       p.coy = ground ? 0.1 : Math.max(0, p.coy - DT);
-      if (ground) p.dj = 1;
+      if (ground) { p.dj = 1; p.last = -1; }
       if (p.buf > 0 && p.coy > 0) { p.vy = H.jump; p.on = -2; p.coy = 0; p.buf = 0; this.emit('jump', p.x, p.y, p.hero); }
       else if (jumpEdge && p.hero === 0 && p.dj && !ground) { p.vy = 13; p.dj = 0; p.buf = 0; this.emit('djump', p.x, p.y, 0); }
 
@@ -198,8 +200,8 @@ export class Sim {
         const hx = p.x, hy = p.y + H.h;
         for (const i of this.active) {
           const d = L.ents[i];
-          if (d.k === 'peg' && Math.hypot(hx - d.x, hy - d.y) < 2.1) {
-            p.swing = i; p.ang = clamp(Math.atan2(hx - d.x, d.y - hy), -1.2, 1.2); p.angv = clamp((p.vx * Math.cos(p.ang) + p.vy * Math.sin(p.ang)) / 1.9, -4.5, 4.5); p.glide = 0;
+          if (d.k === 'peg' && i !== p.last && Math.hypot(hx - d.x, hy - d.y) < 2.1) {
+            p.swing = i; p.ang = Math.atan2(hx - d.x, d.y - hy); p.rope = Math.max(0.5, Math.hypot(hx - d.x, hy - d.y)); p.hung = 0; p.flung = 0; p.angv = clamp((p.vx * Math.cos(p.ang) + p.vy * Math.sin(p.ang)) / Math.max(1.2, p.rope), -4.5, 4.5); p.glide = 0; p.fly = 0;
             this.emit('grab', d.x, d.y, 0); break;
           }
         }
@@ -227,25 +229,49 @@ export class Sim {
     return false;
   }
 
-  private swing(s: State, inp: Input, jumpEdge: boolean) {
-    const p = s.p, d = this.L.ents[p.swing], R = 1.9, H = HEROES[1];
-    if (inp.x) p.face = Math.sign(inp.x);
-    p.angv += (-14 * Math.sin(p.ang) + inp.x * 7 * Math.cos(p.ang)) * DT; p.angv *= 1 - 0.25 * DT;
+  /** Noodle's arms are elastic: they start at whatever length they caught the peg, pull in, and stretch again with speed. */
+  private swing(s: State, inp: Input) {
+    const p = s.p, d = this.L.ents[p.swing], H = HEROES[1], hold = p.lock > 0 ? 0 : inp.x;
+    if (hold) p.face = Math.sign(hold);
+    p.hung += DT;
+    p.rope += (1.75 + Math.abs(p.angv) * 0.09 - p.rope) * (1 - Math.exp(-9 * DT));
+    // Pushing with the swing feeds it; pushing against it only slows it a little.
+    const helps = hold && (Math.sign(hold) === Math.sign(p.angv) || Math.abs(p.angv) < 0.6);
+    p.angv += (-14 * Math.sin(p.ang) + hold * (helps ? 7 : 5) * Math.max(0, Math.cos(p.ang))) * DT; p.angv *= 1 - (hold ? 0.2 : 0.9) * DT;
+    p.angv = clamp(p.angv, -4.5, 4.5);
+    if (Math.abs(p.ang) > 1.25 && Math.sign(p.angv) === Math.sign(p.ang)) p.angv *= 1 - 12 * DT;
     p.ang += p.angv * DT;
-    if (Math.abs(p.ang) > 1.35) { p.ang = Math.sign(p.ang) * 1.35; p.angv = 0; }
-    p.x = d.x + R * Math.sin(p.ang); p.y = d.y - R * Math.cos(p.ang) - H.h;
-    p.vx = p.angv * R * Math.cos(p.ang); p.vy = p.angv * R * Math.sin(p.ang); p.on = -2; p.coy = 0;
-    if (jumpEdge) { // Letting go always throws you the way you are pushing; good timing only adds to it.
-      const v = p.vx * 1.25; p.vx = clamp(inp.x ? Math.sign(inp.x) * Math.max(7.5, v * Math.sign(inp.x)) : v, -11, 11); p.vy = Math.max(p.vy, 0) * 0.5 + 13; p.swing = -1; p.cd = 0.45; p.buf = 0; this.emit('jump', p.x, p.y, 1); }
-    else if (inp.down) { p.swing = -1; p.cd = 0.45; }
+    p.x = d.x + p.rope * Math.sin(p.ang); p.y = d.y - p.rope * Math.cos(p.ang) - H.h;
+    p.vx = p.angv * p.rope * Math.cos(p.ang); p.vy = p.angv * p.rope * Math.sin(p.ang); p.on = -2; p.coy = 0;
+    // A press just before the catch still counts, once the arms have had time to grip.
+    if (p.buf > 0 && p.hung > 0.1) {
+      // Letting go throws you the way you are pushing, and if there is another peg that way, straight at it.
+      const v = p.vx * 1.25; p.vx = clamp(hold ? Math.sign(hold) * Math.max(8, v * Math.sign(hold)) : v, -11, 11); p.vy = Math.max(p.vy, 0) * 0.4 + 13;
+      if (hold) {
+        const dir = Math.sign(hold), hx = p.x, hy = p.y + H.h; let best: Ent | null = null, bd = 10;
+        for (const i of this.active) { const q = this.L.ents[i], dx = (q.x - d.x) * dir; if (q.k === 'peg' && i !== p.swing && dx > 1.5 && dx < bd && Math.abs(q.y - d.y) < 4) { bd = dx; best = q; } }
+        if (best) {
+          const up = best.y - 0.9 - hy; p.vy = Math.max(12, Math.sqrt(84 * Math.max(0.2, up + 0.4)));
+          const t = p.vy / 42 + Math.sqrt(Math.max(0, (p.vy * p.vy) / 84 - up) / 26); p.vx = clamp((best.x - hx) / t, -13, 13);
+        }
+      }
+      p.flung = 1;
+      p.last = p.swing; p.swing = -1; p.cd = 0.15; p.buf = 0; p.fly = 1; this.emit('fling', p.x, p.y, 1);
+    } else if (inp.down) { p.last = p.swing; p.swing = -1; p.cd = 0.3; }
+  }
+
+  /** Noodle arriving a little low hooks the edge and pulls itself up instead of sliding down the wall. */
+  private ledge(p: Player, top: number) {
+    if (p.hero !== 1 || p.on !== -2 || p.vy > 1 || p.lock > 0 || top - p.y > 1.4) return;
+    p.vy = Math.sqrt(84 * (top - p.y + 0.3)); p.fly = 1; p.glide = 0; this.emit('hoist', p.x, top, 0);
   }
 
   private moveX(s: State) {
     const p = s.p, H = HEROES[p.hero], hw = H.hw;
     for (const g of this.L.grounds) {
       if (p.x + hw <= g.x0 || p.x - hw >= g.x1) continue;
-      if (p.x < g.x0) { if (p.y < g.ys[0] - 0.35) { p.x = g.x0 - hw; if (p.vx > 0) p.vx = 0; } }
-      else if (p.x > g.x1) { if (p.y < g.ys[g.ys.length - 1] - 0.35) { p.x = g.x1 + hw; if (p.vx < 0) p.vx = 0; } }
+      if (p.x < g.x0) { if (p.y < g.ys[0] - 0.35) { p.x = g.x0 - hw; if (p.vx > 0) { p.vx = 0; this.ledge(p, g.ys[0]); } } }
+      else if (p.x > g.x1) { if (p.y < g.ys[g.ys.length - 1] - 0.35) { p.x = g.x1 + hw; if (p.vx < 0) { p.vx = 0; this.ledge(p, g.ys[g.ys.length - 1]); } } }
       else {
         const top = gy(g, p.x);
         if (p.y < top - 0.45) { // inside: leave by the nearest side, or by the top if that is closer
@@ -261,7 +287,8 @@ export class Sim {
       if (p.vy > 0 && p.y + H.h - y < 0.3) return;
       const d = i >= 0 ? this.L.ents[i] : null;
       if (d && d.k === 'crack' && p.hero === 2 && Math.abs(p.vx) > 3.6) { this.smash(s, i); p.vx *= 0.7; return; }
-      if (p.x < x + w / 2) { p.x = x - hw; if (p.vx > 0) p.vx = 0; } else { p.x = x + w + hw; if (p.vx < 0) p.vx = 0; }
+      const into = p.x < x + w / 2 ? p.vx > 0 : p.vx < 0; p.x = p.x < x + w / 2 ? x - hw : x + w + hw;
+      if (into) p.vx = 0;
     };
     for (const b of this.L.boxes) if (!b.one) solve(b.x, b.y, b.w, b.h, -1);
     for (const i of this.solids) { const r = this.rect(s, i); if (r && !r.one) solve(r.x, r.y, r.w, r.h, i); }
@@ -344,7 +371,7 @@ export class Sim {
     const p = s.p, L = this.L, out = p.hp <= 0;
     if (out) p.hp = 3;
     if (p.cp >= 0) { p.x = L.ents[p.cp].x; p.y = L.ents[p.cp].y + 0.02; } else [p.x, p.y] = L.start;
-    p.vx = p.vy = 0; p.on = -2; p.fly = 0; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
+    p.vx = p.vy = 0; p.on = -2; p.fly = 0; p.last = -1; p.flung = 0; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
     L.ents.forEach((d, i) => {
       if (d.k === 'chaser' || d.k === 'fork' || d.k === 'faller' || d.k === 'toast' || d.k === 'wave') this.resetEnt(s.e, i, d);
       if (out && (d.k === 'gulpo' || d.k === 'pin' || d.k === 'toaster') && s.e[i * N + S] !== 5) this.resetEnt(s.e, i, d);
