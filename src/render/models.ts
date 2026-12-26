@@ -10,6 +10,14 @@ export function mesh(g: THREE.BufferGeometry, mat = mats().live) { const m = new
 const memo = new Map<string, THREE.BufferGeometry>();
 const once = (k: string, f: () => THREE.BufferGeometry) => { let g = memo.get(k); if (!g) memo.set(k, (g = f())); return g; };
 
+/** A soap bubble: clear in the middle, bright at the rim. */
+export function bubble(color: number): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+  const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(color) }, k: { value: 1 } },
+    vertexShader: 'varying vec3 n, v; void main(){ vec4 p = modelViewMatrix * vec4(position, 1.0); n = normalize(normalMatrix * normal); v = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'varying vec3 n, v; uniform vec3 c; uniform float k; void main(){ float f = pow(1.0 - abs(dot(normalize(n), normalize(v))), 2.2), s = pow(max(0.0, dot(normalize(n), normalize(vec3(-0.45, 0.6, 0.7)))), 60.0); gl_FragColor = vec4(mix(c, vec3(1.0), 0.35 * f) * 1.5 + s * 2.0, (0.1 + 0.85 * f + s) * k); }' });
+  return new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), m);
+}
+
 export class Eye extends THREE.Group {
   pupil: THREE.Mesh; r: number;
   constructor(r: number, lid?: number) {
@@ -168,6 +176,11 @@ export function prop(k: string): THREE.BufferGeometry {
         return sculpt(p, 0.085);
       }
       case 'goalStar': return sculpt([0, 1, 2, 3, 4].map((i): Prim => { const a = Math.PI / 2 + i * 1.2566; return { t: 'c', a: [0, 0, 0], b: [Math.cos(a) * 0.7, Math.sin(a) * 0.7, 0], r: 0.3, r2: 0.09, c: 0xffd23f, k: 0.08 }; }), 0.06);
+      case 'power0': { // a badge: rim, face and a star
+        const plate = (k: number, d: number, z: number, c: number) => { const p = new THREE.Shape(); p.moveTo(0, 0.42 * k); p.quadraticCurveTo(0.2 * k, 0.32 * k, 0.4 * k, 0.32 * k); p.quadraticCurveTo(0.44 * k, -0.18 * k, 0, -0.46 * k); p.quadraticCurveTo(-0.44 * k, -0.18 * k, -0.4 * k, 0.32 * k); p.quadraticCurveTo(-0.2 * k, 0.32 * k, 0, 0.42 * k); return tint(new THREE.ExtrudeGeometry(p, { depth: d, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 3, curveSegments: 8 }).translate(0, 0, z), c); };
+        const star = (z: number, turn: number) => sculpt([0, 1, 2, 3, 4].map((i): Prim => { const q = Math.PI / 2 + i * 1.2566; return { t: 'c', a: [0, 0, 0], b: [Math.cos(q) * 0.17, Math.sin(q) * 0.17, 0], r: 0.07, r2: 0.02, c: 0xffd23f, k: 0.03 }; }), 0.022).rotateY(turn).translate(0, 0.02, z);
+        return mergeGeometries([plate(1, 0.1, -0.05, 0xfff6e6), plate(0.74, 0.17, -0.085, 0x2f8bff), star(0.13, 0), star(-0.13, Math.PI)])!;
+      }
       case 'tree': return dots([[0.2, 2.75, 0.82, 0.13], [-0.45, 2.35, 0.78, 0.13], [0.62, 2.15, 0.7, 0.13], [-0.75, 1.9, 0.72, 0.12], [0.1, 2.05, 0.85, 0.11]], 0xe5342b, [{ t: 'c', a: [0, 0, 0], b: [0.08, 1.7, 0], r: 0.22, r2: 0.16, c: 0x8a5230 }, { t: 'e', p: [0.05, 2.4, 0], r: [0.95, 0.9, 0.85], c: 0x3fa548, k: 0.08 }, { t: 'e', p: [-0.6, 2.0, 0.2], r: 0.55, c: 0x57bd4c, k: 0.12 }, { t: 'e', p: [0.7, 2.1, 0.15], r: 0.55, c: 0x348f44, k: 0.12 }], 0.1);
       case 'flower': return sculpt([{ t: 'c', a: [0, 0, 0], b: [0.05, 0.6, 0], r: 0.045, c: 0x3fa548 }, ...[0, 1, 2, 3, 4].map((q): Prim => ({ t: 'e', p: [0.05 + Math.cos(q * 1.257) * 0.17, 0.7 + Math.sin(q * 1.257) * 0.17, 0], r: [0.12, 0.12, 0.06], c: 0xffffff, k: 0.02 })), { t: 'e', p: [0.05, 0.7, 0.05], r: 0.1, c: 0xffc531, k: 0.01 }], 0.04);
       case 'bush': return sculpt([{ t: 'e', p: [0, 0.2, 0], r: [0.6, 0.45, 0.4], c: 0x57bd4c }, { t: 'e', p: [0.5, 0.12, 0.05], r: [0.4, 0.32, 0.35], c: 0x3fa548, k: 0.1 }, { t: 'e', p: [-0.5, 0.1, 0.05], r: [0.38, 0.3, 0.33], c: 0x79d15f, k: 0.1 }], 0.075);

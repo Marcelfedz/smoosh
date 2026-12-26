@@ -65,6 +65,8 @@ export function sfx(k: string, v = 0) {
       const hit = (at: number, root: number, len: number) => { for (const n of [0, 4, 7, 12]) { const f = 261.6 * 2 ** ((root + n) / 12); tone(f, f, len, 0.2, 'sawtooth', at); tone(f * 2, f * 2, len * 0.7, 0.12, 'triangle', at); } tone(110, 42, 0.3, 0.8, 'sine', at); hiss(5000, 0.7, 0.25, 0.3, at, 'highpass'); };
       hit(0.95, 0, 0.16); hit(1.17, 0, 0.16); hit(1.39, 5, 0.22); hit(1.72, 7, 0.3); hit(2.1, 12, 1.5); [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => { const f = 1046 * 2 ** (n / 12); tone(f, f, 0.35, 0.13, 'triangle', 2.1 + i * 0.07); }); break;
     }
+    case 'power': [0, 7, 12, 19].forEach((n, i) => tone(440 * 2 ** (n / 12), 440 * 2 ** ((n + 1) / 12), 0.2, 0.26, 'triangle', i * 0.055)); hiss(2400, 2, 0.3, 0.16, 0, 'bandpass', fx, 6000); break;
+    case 'shieldpop': tone(1200, 260, 0.2, 0.4, 'sine'); hiss(3200, 0.8, 0.22, 0.45, 0, 'highpass'); break;
     case 'stat': tone(700 + v * 90, 760 + v * 90, 0.06, 0.18, 'triangle'); break;
     case 'stamp': tone(300, 90, 0.14, 0.5, 'triangle'); hiss(900, 1, 0.08, 0.3); break;
     case 'goal': [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => { const f = 392 * 2 ** (n / 12); tone(f, f, 0.32, 0.3, 'triangle', i * 0.12); tone(f / 2, f / 2, 0.3, 0.18, 'square', i * 0.12); }); break;

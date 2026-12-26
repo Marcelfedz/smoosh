@@ -31,7 +31,7 @@ for (const s of String(args.shots ?? '').split(',').filter(Boolean)) {
   const q = await state(); console.log(s, `x ${q.x.toFixed(0)} hero ${q.hero} calls ${q.info.calls} tris ${(q.info.triangles / 1000).toFixed(0)}k`);
 }
 if (args.at) { // --at=level:x:y  a still from any spot
-  const [l, x, y] = String(args.at).split(':').map(Number); await page.evaluate((l) => { window.__smoosh.start(l); }, l); await page.waitForTimeout(700); await page.evaluate(([x, y]) => { window.__smoosh.poke((s) => { s.p.x = x; s.p.y = y; s.p.vy = 0; }); window.__smoosh.snap(); }, [x, y]); await page.waitForTimeout(1500); await page.screenshot({ path: 'shots/at.png' });
+  const [l, x, y] = String(args.at).split(':').map(Number); await page.evaluate((l) => { window.__smoosh.start(l); }, l); await page.waitForTimeout(700); await page.evaluate(([x, y, set]) => { window.__smoosh.poke((s) => { s.heroes = 7; Object.assign(s.p, JSON.parse(set)); s.p.x = x; s.p.y = y; s.p.vy = 0; }); window.__smoosh.snap(); }, [x, y, String(args.set ?? '{}')]); await page.waitForTimeout(1500); await page.screenshot({ path: 'shots/at.png' });
 }
 if (args.hats) { // the fitting room: trying costs nothing, buying asks first
   const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad = true; }, sv = () => page.evaluate(() => { const s = window.__smoosh.save; return { beads: s.beads, hats: [...s.hats], hat: s.hat, disk: JSON.parse(localStorage.getItem('smoosh.v1') ?? '{}') }; });
