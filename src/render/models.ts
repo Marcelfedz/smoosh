@@ -309,6 +309,8 @@ export function letters(text: string, colors = [0xff7a1f, 0x59c43b, 0xffc531, 0x
 }
 export function title(text: string): THREE.BufferGeometry { return mergeGeometries(letters(text).map((l) => l.g.clone().translate(l.x, 0, 0)))!; }
 
+export function padlock(): THREE.Group { const g = new THREE.Group(); g.add(mesh(once('padlock', () => sculpt([{ t: 'c', a: [-0.27, 0.5, 0], b: [-0.27, 0.85, 0], r: 0.085, c: 0xc4d0de }, { t: 'c', a: [0.27, 0.5, 0], b: [0.27, 0.85, 0], r: 0.085, c: 0xc4d0de }, { t: 'c', a: [-0.27, 0.85, 0], b: [0, 1.08, 0], r: 0.085, c: 0xc4d0de, k: 0.06 }, { t: 'c', a: [0.27, 0.85, 0], b: [0, 1.08, 0], r: 0.085, c: 0xc4d0de, k: 0.06 }, { t: 'b', p: [0, 0.32, 0], s: [0.46, 0.34, 0.2], r: 0.12, c: 0xffb81c, k: 0.02 }, { t: 'e', p: [0, 0.38, 0.2], r: [0.09, 0.09, 0.06], c: 0x3a2130, k: 0.01 }, { t: 'c', a: [0, 0.36, 0.2], b: [0, 0.2, 0.2], r: 0.035, c: 0x3a2130, k: 0.02 }], 0.04)))); return g; }
+
 /** Small pieces of modelling work the road will need, to be done one by one while nothing is moving fast. */
 export function chores(): (() => void)[] {
   return [...['bush', 'button', 'buttonBase', 'tree', 'flower', 'cherry', 'candy', 'cookie', 'jar', 'mug', 'spoon', 'shroom', 'crystal', 'cactus', 'palm', 'rock', 'bones', 'urn', 'pyramid', 'obelisk', 'torch', 'fern', 'jungletree', 'bigflower', 'ruin', 'idol'].map((n) => () => { prop(n); }), ...Object.keys(BOSSES).map((n) => () => { figure(n); }), ...['1', '2', '3', '4', '5', '6', '7', '8', '9', '10'].map((n) => () => { letters(n, [0xfff6e6]); }), () => { letters('SMOOSHED!'); }];
