@@ -205,7 +205,7 @@ function moon(): Level {
   o = b.g(11, 0, -0.5, 0.5); b.check(o, 2); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 10 }); b.add('moth', o.x + 9, o.y + 5); b.power(o.x + 3.2, o.y - 0.2, 'pepper');
   b.up(2.4); o = b.g(5); b.up(2.4); o = b.g(5); b.up(2.4); o = b.g(9); b.beads(o.x + 2, o.y + 1, 5); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8 });
   g = b.gap(20, -5); b.beads(g.x + 2, g.y + 7.5, 11, 1.5, 0.8); b.add('moth', g.x + 9, g.y + 4).add('peg', g.x + 13, g.y + 5.6);
-  o = b.g(10, 0, 0.6, 0); b.check(o, 2); b.add('crack', o.x + 5, o.y + 0.5, { w: 1.4, h: 1.2 }); b.cracked(o.x + 5, o.y + 1.7, 1.4, 4); b.power(o.x + 3.4, o.y, 'springs'); b.beads(o.x + 1.4, o.y + 7, 4);
+  o = b.g(10, 0, 0.6, 0); b.check(o, 2); b.add('crack', o.x + 5, o.y + 0.5, { w: 1.4, h: 1.2 }); b.cracked(o.x + 5, o.y + 1.7, 1.4, 8); b.power(o.x + 8, o.y, 'springs');
   g = b.gap(11); b.mover(g.x + 0.6, g.y, 2.2, 0, 4, 4.4); b.mover(g.x + 4.4, g.y + 4, 2.2, 0, -4, 4.4); b.mover(g.x + 8.2, g.y, 2.2, 0, 4, 4.4); b.col(g.x + 5.5, g.y + 1, 4);
   b.up(3); o = b.g(12, 0, 0.4, 0); b.add('urchin', o.x + 4, o.y, { a: o.x + 3, b: o.x + 7 }).add('urchin', o.x + 8, o.y, { a: o.x + 6, b: o.x + 11 }); b.shelf(o.x + 4, o.y + 3, 4); b.eye(o.x + 9.6, o.y + 7, 1);
   g = b.gap(7, -2); b.add('cutter', g.x + 3.5, g.y + 8, { w: 5, a: 0.8, per: 2.8 });
