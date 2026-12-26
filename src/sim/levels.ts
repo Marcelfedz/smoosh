@@ -1,5 +1,6 @@
 /** The first map: ten levels through the meadow, the kitchen, the moon and the workbench. The builder explains how far everyone jumps. */
 import { B, type At } from './builder.ts';
+import { FACTORY } from './levels-factory.ts';
 import { FROST } from './levels-frost.ts';
 import { JUNGLE } from './levels-jungle.ts';
 import { SAND } from './levels-sand.ts';
@@ -235,4 +236,4 @@ function finale(): Level {
   return b.done();
 }
 
-export const LEVELS: Level[] = [first(), long(), gulpo(), counter(), steam(), toaster(), moon(), clock(), chase(), finale(), ...SAND, ...JUNGLE, ...FROST];
+export const LEVELS: Level[] = [first(), long(), gulpo(), counter(), steam(), toaster(), moon(), clock(), chase(), finale(), ...SAND, ...JUNGLE, ...FROST, ...FACTORY];
