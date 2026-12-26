@@ -7,7 +7,7 @@ import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
 import { cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, type Figure, type Rig } from './models.ts';
 import { LOOKS, slab } from './world.ts';
 
-const STEP = 5.4, DOTS = 6, Z = [1.3, -1.5, 1.1, -1.4, 1.5, -1.2, 1.4, -1.5, 1.2, -0.4], RISE = 0.75, GREY = new THREE.Color(0x8d8793), DISC = [0x3f9a35, 0xd94f7c, 0x5a48c8, 0xd9622a];
+const STEP = 5.4, DOTS = 6, Z = [1.3, -1.5, 1.1, -1.4, 1.5, -1.2, 1.4, -1.5, 1.2, -0.4], RISE = 0.75, GREY = new THREE.Color(0x8d8793), DISC = [0x3f9a35, 0xd94f7c, 0x5a48c8, 0xd9622a, 0x2f9fb8, 0xb8703a, 0x2f8f4a, 0xa8488f];
 interface Node { p: THREE.Vector3; disc: THREE.MeshStandardMaterial; group: THREE.Group; lock: THREE.Object3D; eyes: Eye[]; blanks: THREE.Object3D[]; open: number; color: THREE.Color; shake: number; pop: number }
 export type MapEvent = 'dot' | 'shake' | 'unlock' | 'hop' | 'land' | 'ready';
 
@@ -20,16 +20,17 @@ export class MapView {
   private m4 = new THREE.Matrix4(); private q = new THREE.Quaternion(); private v = new THREE.Vector3(); private s = new THREE.Vector3(); private col = new THREE.Color();
   private skyA: THREE.Color[]; private levels: Level[]; private beaten: (i: number) => boolean = () => false;
 
-  constructor(levels: Level[], env: THREE.Texture | null) {
+  /** levels: the ten of this board; first: the number of the first one, counting from 0. */
+  constructor(levels: Level[], first: number, env: THREE.Texture | null) {
     this.levels = levels; this.scene.environment = env; this.scene.environmentIntensity = 0.32; this.skyA = LOOKS.map((k) => new THREE.Color(k.sky[0]).lerp(new THREE.Color(k.sky[1]), 0.55)); this.scene.background = this.skyA[0].clone();
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 5; Object.assign(this.sun.shadow.camera, { left: -16, right: 16, top: 14, bottom: -14, near: 1, far: 60 });
     this.scene.add(this.sun, this.sun.target, new THREE.HemisphereLight(0xe8f4ff, 0x9a7a5a, 1.15), this.bits.mesh);
-    const at = (i: number) => new THREE.Vector3(i * STEP, levels[i].world * RISE, Z[i % Z.length]), P = levels.map((_, i) => at(i)), r = rng(21), still: THREE.BufferGeometry[] = [];
+    const steps = [...new Set(levels.map((l) => l.world))], at = (i: number) => new THREE.Vector3(i * STEP, steps.indexOf(levels[i].world) * RISE, Z[i % Z.length]), P = levels.map((_, i) => at(i)), r = rng(21), still: THREE.BufferGeometry[] = [];
     const put = (name: string, x: number, y: number, z: number, s: number) => still.push(prop(name).clone().scale(s, s, s).rotateY((r() - 0.5) * 0.8).translate(x, y, z));
     // One slab per world, each a step higher.
     for (let a = 0; a < levels.length;) {
       const w = levels[a].world, K = LOOKS[w]; let b = a; while (b + 1 < levels.length && levels[b + 1].world === w) b++;
-      const x0 = a === 0 ? -9 : (a - 0.5) * STEP, x1 = b === levels.length - 1 ? b * STEP + 9 : (b + 0.5) * STEP, y = w * RISE;
+      const x0 = a === 0 ? -9 : (a - 0.5) * STEP, x1 = b === levels.length - 1 ? b * STEP + 9 : (b + 0.5) * STEP, y = steps.indexOf(w) * RISE;
       still.push(slab(x0, y - 7, x1 - x0, 6.75, -8, 3.7, 0.25, K.body, 0.08, a + 1), slab(x0 - 0.12, y - 0.55, x1 - x0 + 0.3, 0.55, -8.1, 3.9, 0.22, K.top, 0.06, a + 2));
       for (let q = 0; q < 3; q++) still.push(slab(x0 + 0.3, y - 1.6 - q * 1.3, x1 - x0 - 0.6, 0.24, 3.3, 3.82, 0.1, K.strata[q], 0.16, a * 9 + q));
       for (let x = x0 + 1; x < x1 - 0.6; x += 1.5 + r() * 1.3) { const n = K.dress[(r() * K.dress.length) | 0][0]; put(n, x, y - 0.03, -4.6 - r() * 2.8, 0.9 + r() * 0.5); if (r() < 0.6) { const m = K.dress[(r() * 2) | 0][0]; put(m, x + 0.6, y - 0.03, 2.9 + r() * 0.4, 0.5 + r() * 0.25); } }
@@ -48,7 +49,7 @@ export class MapView {
     P.forEach((p, i) => {
       const w = levels[i].world, g = new THREE.Group(), color = new THREE.Color(DISC[w]), disc = clay({ vertexColors: true, color, scale: 0.5 }); g.position.copy(p); this.scene.add(g);
       const d = mesh(prop('button'), disc); d.scale.set(1.6, 1.9, 1.6); g.add(d); const base = mesh(prop('buttonBase'), clay({ vertexColors: true, color: 0xffffff })); base.scale.set(1.5, 1, 1.5); g.add(base);
-      for (const l of letters(String(i + 1), [0xfff6e6])) { const m = mesh(l.g, clay({ vertexColors: true, scale: 0.5 })); m.scale.set(0.68, 0.68, 0.6); m.position.set(0.6 + l.x * 0.6, 0.95, 0.35); m.rotation.x = -0.5; g.add(m); }
+      for (const l of letters(String(first + i + 1), [0xfff6e6])) { const m = mesh(l.g, clay({ vertexColors: true, scale: 0.5 })); m.scale.set(0.68, 0.68, 0.6); m.position.set(0.6 + l.x * 0.6, 0.95, 0.35); m.rotation.x = -0.5; g.add(m); }
       const eyes: Eye[] = [], blanks: THREE.Object3D[] = []; [-0.5, 0, 0.5].forEach((x) => { const e = new Eye(0.19); e.position.set(x, 0.2, 1.62 - Math.abs(x) * 0.25); e.rotation.x = -0.5; eyes.push(e); const b = mesh(tint(new THREE.SphereGeometry(0.15, 12, 8), 0x8d8793)); b.position.copy(e.position); blanks.push(b); g.add(e, b); });
       const L = lockMesh.clone(); L.position.set(-0.6, 0.4, 0.1); L.scale.setScalar(1.15); g.add(L);
       this.nodes.push({ p, disc, group: g, lock: L, eyes, blanks, open: 0, color, shake: 0, pop: 0 });
@@ -70,24 +71,33 @@ export class MapView {
     this.lit = this.lit.map((_, k) => { const i = Math.floor(k / DOTS) + 1; return o.open(i) && i !== o.closed ? 1 : 0; });
     this.rigs.forEach((g, h) => { g.root.visible = h === o.hero; g.hat.clear(); if (o.hat) g.hat.add(hatMesh(o.hat)); }); this.pos.copy(this.stand(o.at)); this.look.copy(this.nodes[o.at].p); this.bosses.forEach((b) => (b.flat = o.done(b.node) ? 1 : 0));
   }
+  private burstOpen(i: number) { const n = this.nodes[i]; n.open = 1; n.pop = 1; n.lock.visible = false; n.blanks.forEach((b) => (b.visible = true)); this.bits.burst(n.p.x, n.p.y + 0.9, n.p.z, 40, [0xffb81c, 0xc4d0de, 0xffd23f, 0xff4f8b, 0x59d0ff], 8, 0.15, n.p.y); for (const d of [-1, 1]) this.bits.cannon(n.p.x - d * 2.6, n.p.y, n.p.z, d * 0.6, 26, [0xff7a1f, 0x59c43b, 0x7a4fd0, 0xffd23f, 0xff4f8b, 0x59d0ff], n.p.y); this.on('unlock', i); }
   /** Finishing a level for the first time: stones light up, the padlock bursts, and the piece hops over. */
   advance(to: number, unlock: boolean) {
     const from = this.at, base = (to - 1) * DOTS; let t = 0.7; const plan = (at: number, run: () => void) => this.plan.push({ at, run }); this.plan = []; this.clock = 0;
     if (unlock) {
       for (let k = 0; k < DOTS; k++) { plan(t, () => { this.lit[base + k] = 1; this.on('dot', k); }); t += 0.13; }
       t += 0.15; plan(t, () => { this.nodes[to].shake = 1; this.on('shake', to); }); t += 0.75;
-      plan(t, () => { const n = this.nodes[to]; n.open = 1; n.pop = 1; n.lock.visible = false; n.blanks.forEach((b) => (b.visible = true)); this.bits.burst(n.p.x, n.p.y + 0.9, n.p.z, 40, [0xffb81c, 0xc4d0de, 0xffd23f, 0xff4f8b, 0x59d0ff], 8, 0.15, n.p.y); for (const d of [-1, 1]) this.bits.cannon(n.p.x - d * 2.6, n.p.y, n.p.z, d * 0.6, 26, [0xff7a1f, 0x59c43b, 0x7a4fd0, 0xffd23f, 0xff4f8b, 0x59d0ff], n.p.y); this.on('unlock', to); });
+      plan(t, () => this.burstOpen(to));
       t += 0.9;
     }
     plan(t, () => this.walk(from, to));
+  }
+  /** Off to the next board: hops away over the edge. */
+  leave() { const a = this.stand(this.at), stops = [2.4, 4.8, 7.2, 9.8].map((d) => new THREE.Vector3(a.x + d, a.y - 0.3, a.z)); this.hopAll(stops, () => {}); }
+  /** Comes in from the left, breaks the first padlock and lands on it. */
+  arrive() {
+    const n = this.nodes[0], to = this.stand(0); this.at = 0; this.pos.set(to.x - 7.6, to.y - 0.36, to.z); this.look.copy(n.p); this.clock = 0;
+    this.plan = [{ at: 0.6, run: () => { n.shake = 1; this.on('shake', 0); } }, { at: 1.35, run: () => this.burstOpen(0) }, { at: 2.2, run: () => this.hopAll([new THREE.Vector3(to.x - 5, to.y - 0.3, to.z), new THREE.Vector3(to.x - 2.5, to.y - 0.3, to.z), to], () => { n.pop = 0.6; this.on('land', 0); this.on('ready', 0); }) }];
   }
   /** Hops along the stones, two at a time. */
   walk(from: number, to: number) {
     this.at = to; const dir = Math.sign(to - from), stops: THREE.Vector3[] = []; if (!dir) { this.on('ready', to); return; }
     for (let i = from; i !== to; i += dir) { if (Math.abs(to - from) === 1) for (const u of [0.3, 0.62]) stops.push(this.stone(Math.min(i, i + dir), dir > 0 ? u : 1 - u, new THREE.Vector3()).add(new THREE.Vector3(0, 0.14, 0))); stops.push(this.stand(i + dir)); }
-    const len = Math.abs(to - from) === 1 ? 0.34 : 0.26; let k = 0;
-    const next = () => { const a = this.pos.clone(), b = stops[k++]; this.hop = { a, b, u: 0, len, h: k === stops.length ? 1.5 : 0.95 }; this.after = k < stops.length ? next : () => { this.nodes[to].pop = 0.6; this.on('land', to); this.on('ready', to); }; this.on('hop', to); };
-    next();
+    this.hopAll(stops, () => { this.nodes[to].pop = 0.6; this.on('land', to); this.on('ready', to); }, Math.abs(to - from) === 1 ? 0.34 : 0.26);
+  }
+  private hopAll(stops: THREE.Vector3[], done: () => void, len = 0.34) {
+    let k = 0; const next = () => { const a = this.pos.clone(), b = stops[k++]; this.hop = { a, b, u: 0, len, h: k === stops.length ? 1.5 : 0.95 }; this.after = k < stops.length ? next : done; this.on('hop', this.at); }; next();
   }
   private after: () => void = () => {};
   get busy() { return this.plan.length > 0 || !!this.hop; }

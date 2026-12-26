@@ -92,31 +92,40 @@ function front() {
   ui.innerHTML = `<div class="front"><button class="b big" id="go" data-f>Play</button><button class="b" id="hats">Hats</button><button class="b" id="mute">${muteLabel()}</button></div><p class="keys">One lump of clay, three shapes. <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jump, <kbd>S</kbd> slam, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change shape</p>`;
   $('#go').focus({ preventScroll: true }); on('#go', () => (begun || Q.has('unlock') ? fade(() => openMap()) : start(0))); on('#hats', hats); on('#mute', (b) => { save.mute = !save.mute; snd.mute(save.mute); keep(); b.textContent = muteLabel(); });
 }
-// The road between levels.
-let map: MapView | null = null, chosen = 0;
-function openMap(o: { at?: number; to?: number; unlock?: boolean } = {}) {
-  const ready = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), at = o.at ?? (ready < 0 ? LEVELS.length - 1 : ready);
-  map ??= new MapView(LEVELS, stage.scene.environment); mode = 'map'; route = null; stage.hideMenu(); snd.tension(false); snd.play(0); chosen = at;
-  map.set({ open, done: (i) => !!save.done[i], eyes: (i) => save.done[i]?.eyes ?? 0, at, hero: st?.p.hero ?? 0, hat: save.hat, closed: o.unlock ? o.to : undefined });
-  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="card" hidden></div>`; on('#home', () => fade(front));
+// The roads between levels: one board for every ten.
+const PER = 10, MAPS = ['Crumb Valley', 'Sunbaked Sands', 'Tangle Jungle'].slice(0, Math.ceil(LEVELS.length / PER)), boards: MapView[] = [];
+let map: MapView | null = null, page = 0, chosen = 0;
+const count = (m: number) => { let done = 0, eye = 0; for (let i = m * PER; i < Math.min(LEVELS.length, (m + 1) * PER); i++) { const d = save.done[i]; if (d) done++; for (const k of [0, 1, 2]) if ((d?.eyes ?? 0) & (1 << k)) eye++; } return { done, eye }; };
+/** at: where the hero stands. to: the level to walk to next; unlock: show its padlock break, on the next board if that is where it is. */
+function openMap(o: { at?: number; to?: number; unlock?: boolean; arrive?: boolean } = {}) {
+  const ready = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), at = o.at ?? (ready < 0 ? LEVELS.length - 1 : ready), over = o.to !== undefined && Math.floor(o.to / PER) !== Math.floor(at / PER);
+  page = Math.floor(at / PER); const first = page * PER; map = boards[page] ??= new MapView(LEVELS.slice(first, first + PER), first, stage.scene.environment); mode = 'map'; route = null; stage.hideMenu(); snd.tension(false); snd.play([0, 4, 6][page]); chosen = at;
+  map.set({ open: (i) => open(first + i), done: (i) => !!save.done[first + i], eyes: (i) => save.done[first + i]?.eyes ?? 0, at: at - first, hero: st?.p.hero ?? 0, hat: save.hat, closed: o.arrive ? 0 : o.unlock && !over ? o.to! - first : undefined });
+  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="maps">${MAPS.map((n, m) => { const c = count(m), ok = open(m * PER), all = Math.min(PER, LEVELS.length - m * PER); return `<button data-m="${m}" class="${m === page ? 'on' : ''}" ${ok && !(o.arrive || o.to !== undefined) ? '' : 'disabled'}><b>${n}</b><span class="bar"><i style="width:${(c.done / all) * 100}%"></i></span><small>${ok ? `${c.done}/${all} levels · ${c.eye}/${all * 3} eyes` : `Finish level ${m * PER}`}</small></button>`; }).join('')}</div><div class="card" hidden></div>`;
+  on('#home', () => fade(front)); on('.maps button', (b) => { const m = Number(b.dataset.m); if (m !== page && !map!.busy) turn(m); });
   map.on = (e, i) => {
     if (e === 'dot') snd.sfx('stat', i * 1.4); if (e === 'shake') snd.sfx('creak'); if (e === 'hop') snd.sfx('jump', 0); if (e === 'land') snd.sfx('land', 14);
-    if (e === 'unlock') { snd.sfx('smash'); snd.sfx('pick'); toastMsg(`Level ${i + 1} unlocked!`); }
-    if (e === 'ready') { chosen = i; card(); }
+    if (e === 'unlock') { snd.sfx('smash'); snd.sfx('pick'); toastMsg(`Level ${first + i + 1} unlocked!`); }
+    if (e === 'ready') { chosen = first + i; card(); ui.querySelectorAll<HTMLButtonElement>('.maps button').forEach((b, m) => (b.disabled = !open(m * PER))); }
   };
-  if (o.to !== undefined) map.advance(o.to, !!o.unlock); else { card(); if (Object.keys(save.done).length === LEVELS.length && o.at === LEVELS.length - 1) toastMsg('Every level flattened!'); }
+  if (o.arrive) { map.arrive(); toastMsg(MAPS[page]); }
+  else if (over) { map.leave(); if (o.unlock) toastMsg(`${MAPS[page]} complete!`); setTimeout(() => { if (mode === 'map') fade(() => openMap(o.unlock ? { at: o.to, arrive: true } : { at: o.to })); }, 1500); }
+  else if (o.to !== undefined) map.advance(o.to - first, !!o.unlock); else { card(); if (Object.keys(save.done).length === LEVELS.length && o.at === LEVELS.length - 1) toastMsg('Every level flattened!'); }
 }
+/** Opens another board where there is something to do on it. */
+function turn(m: number) { const from = m * PER, to = Math.min(LEVELS.length, from + PER); let at = from; for (let i = from; i < to; i++) if (open(i)) { at = i; if (!save.done[i]) break; } fade(() => openMap({ at })); }
 function card() {
   const e = ui.querySelector<HTMLElement>('.card'); if (!e) return; const l = LEVELS[chosen], d = save.done[chosen]; e.hidden = false;
   e.innerHTML = `<button class="b" id="pv" aria-label="Previous level" ${chosen > 0 ? '' : 'disabled'}>◀</button><div><small>Level ${chosen + 1}</small><h2>${l.name}</h2><span>${eyes(d?.eyes ?? 0)}${d ? ` best ${mmss(d.time)}` : ' not finished yet'}</span></div><button class="b big" id="pl" data-f>Play</button><button class="b" id="nv" aria-label="Next level" ${chosen < LEVELS.length - 1 && open(chosen + 1) ? '' : 'disabled'}>▶</button>`;
   on('#pl', () => start(chosen)); on('#pv', () => choose(chosen - 1)); on('#nv', () => choose(chosen + 1)); $('#pl').focus({ preventScroll: true });
 }
 function choose(i: number) {
-  if (!map || map.busy || i < 0 || i >= LEVELS.length) return;
-  if (!open(i)) { map.refuse(i); snd.sfx('nope'); return; }
-  if (i === chosen) return; const from = chosen; chosen = i; ui.querySelector<HTMLElement>('.card')!.hidden = true; map.walk(from, i);
+  if (!map || map.busy || i < 0 || i >= LEVELS.length) return; const first = page * PER;
+  if (!open(i)) { if (Math.floor(i / PER) === page) map.refuse(i - first); snd.sfx('nope'); return; }
+  if (i === chosen) return; if (Math.floor(i / PER) !== page) { fade(() => openMap({ at: i })); return; }
+  const from = chosen; chosen = i; ui.querySelector<HTMLElement>('.card')!.hidden = true; map.walk(from - first, i - first);
 }
-$('#c').addEventListener('click', (e) => { if (mode !== 'map' || !map) return; const i = map.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (i < 0) return; if (i === chosen && !map.busy) start(i); else choose(i); });
+$('#c').addEventListener('click', (e) => { if (mode !== 'map' || !map) return; const k = map.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (k < 0) return; const i = page * PER + k; if (i === chosen && !map.busy) start(i); else choose(i); });
 // The fitting room: picking a hat only tries it on. It is yours after buying it and saying yes.
 let trying = -1;
 function hats() {
@@ -170,7 +179,7 @@ function resume() { ui.querySelector('.sheet')?.remove(); mode = 'play'; held.cl
 function finish() {
   mode = 'end'; stage.results = true; const was = save.done[level], best = was && st.t < was.time; if (!route) { save.done[level] = { eyes: (was?.eyes ?? 0) | st.eyes, time: Math.min(was?.time ?? 1e9, st.t) }; save.beads += st.beads; save.heroes |= st.heroes; keep(); }
   const last = level === LEVELS.length - 1, n = [0, 1, 2].filter((i) => st.eyes & (1 << i)).length;
-  sheet(`<div class="panel tally"><h2>${last ? 'Rolling Pin flattened!' : `Level ${level + 1} done!`}</h2><div class="stats"><span><b id="r-t">0:00</b>${best ? 'new best!' : 'time'}</span><span><b id="r-b">+0</b>beads</span><span><b class="ey big">${'<i></i>'.repeat(3)}</b>${n === 3 ? 'all eyes!' : 'hidden eyes'}</span></div><div class="row"><button class="b" id="ag">Again</button><button class="b big" id="nx" data-f>Continue</button></div></div>`);
+  sheet(`<div class="panel tally"><h2>${(level + 1) % PER === 0 ? `${MAPS[Math.floor(level / PER)]} complete!` : `Level ${level + 1} done!`}</h2><div class="stats"><span><b id="r-t">0:00</b>${best ? 'new best!' : 'time'}</span><span><b id="r-b">+0</b>beads</span><span><b class="ey big">${'<i></i>'.repeat(3)}</b>${n === 3 ? 'all eyes!' : 'hidden eyes'}</span></div><div class="row"><button class="b" id="ag">Again</button><button class="b big" id="nx" data-f>Continue</button></div></div>`);
   ui.querySelector('.sheet')!.classList.add('low'); on('#nx', () => fade(() => openMap({ at: level, to: last ? undefined : level + 1, unlock: !was && !last }))); on('#ag', () => start(level));
   // Count up, then stamp the eyes one by one.
   const t0 = performance.now(), time = st.t, beads = st.beads, got = st.eyes, el = $('#r-t'), be = $('#r-b'), dots = [...ui.querySelectorAll('.ey.big i')]; let tick = -1, stamped = 0;
@@ -215,5 +224,5 @@ requestAnimationFrame((t) => { clock = t; frame(t); });
 // For scripts/play.mjs: load a level, replay a route the solver found, jump to a moment.
 Object.assign(window, { __smoosh: {
   start: (i: number, r?: number[][]) => { route = r ?? null; rk = rf = 0; start(i); }, state: () => ({ mode, level, t: st.t, x: st.p.x, y: st.p.y, hero: st.p.hero, hp: st.p.hp, eyes: st.eyes, beads: st.beads, falls: st.falls, done: st.done, chosen, busy: map?.busy ?? false, quality, info: { ...renderer.info.render } }),
-  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), levels: LEVELS.length, maps: () => openMap(), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
+  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), levels: LEVELS.length, maps: () => openMap(), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, page: () => page, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
 } });
