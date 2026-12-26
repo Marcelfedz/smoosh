@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { BOSSES, DT, HP, N, S, PEPPER, Sim, SPRINGS, type Input, type State } from './sim/sim.ts';
 import { LEVELS } from './sim/levels.ts';
 import { chores, HATS } from './render/models.ts';
+import { AtlasView } from './render/atlas.ts';
 import { MapView } from './render/map.ts';
 import { Post } from './render/post.ts';
 import { Stage } from './render/view.ts';
@@ -46,7 +47,7 @@ let quality = 1;
 const resize = () => { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, 1.5, 1920 / w) * quality; renderer.setPixelRatio(k); renderer.setSize(w, h, false); post.size(Math.round(w * k), Math.round(h * k)); stage.aspect = stage.cam.aspect = w / h; stage.cam.updateProjectionMatrix(); };
 addEventListener('resize', resize); resize();
 
-let mode: 'front' | 'map' | 'play' | 'pause' | 'end' = 'front', level = 0, sim: Sim, st: State, prev = { x: 0, y: 0 }, acc = 0, clock = 0, frontT = 0, slow = 0;
+let mode: 'front' | 'atlas' | 'map' | 'play' | 'pause' | 'end' = 'front', level = 0, sim: Sim, st: State, prev = { x: 0, y: 0 }, acc = 0, clock = 0, frontT = 0, slow = 0;
 
 // ---- input
 const held = new Set<string>(); let pick = -1; const touch = { l: false, r: false, j: false, d: false, f: false };
@@ -55,7 +56,8 @@ const cycle = (d: number) => { if (!st) return; for (let i = 1; i < 3; i++) { co
 addEventListener('keydown', (e) => {
   snd.wake(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && mode === 'play') e.preventDefault(); if (e.repeat) return; held.add(e.code);
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
-  if (mode === 'map') { if (K.l.includes(e.code)) choose(chosen - 1); if (K.r.includes(e.code)) choose(chosen + 1); if (e.code === 'Escape') front(); }
+  if (mode === 'map') { if (K.l.includes(e.code)) choose(chosen - 1); if (K.r.includes(e.code)) choose(chosen + 1); if (e.code === 'Escape') front(); if (e.code === 'KeyM') fade(() => openAtlas()); }
+  if (mode === 'atlas') { if (K.l.includes(e.code)) visit(atlas!.at - 1); if (K.r.includes(e.code)) visit(atlas!.at + 1); if (e.code === 'Escape' || e.code === 'KeyM') turn(atlas!.at); }
   if (mode === 'front' && trying >= 0) { const list = [...ui.querySelectorAll<HTMLElement>('.hats button:not([disabled])')], i = list.indexOf(document.activeElement as HTMLElement); if (i >= 0 && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) list[Math.max(0, Math.min(list.length - 1, i + (e.code === 'ArrowRight' ? 1 : -1)))].click(); if (e.code === 'Escape') (ui.querySelector('#no') ?? ui.querySelector('#back') as HTMLElement | null)?.dispatchEvent(new MouseEvent('click')); }
   if (mode !== 'play') return;
   if (/^Digit[123]$/.test(e.code)) pick = Number(e.code[5]) - 1; if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); cycle(1); } if (e.code === 'KeyQ') cycle(-1);
@@ -67,6 +69,7 @@ function readPad() {
   const g = navigator.getGamepads?.().find((q) => q?.connected); if (!g) { pad.x = 0; pad.j = pad.d = pad.f = false; return; }
   const b = (i: number) => !!g.buttons[i]?.pressed; pad.x = b(14) ? -1 : b(15) ? 1 : Math.abs(g.axes[0]) > 0.3 ? Math.sign(g.axes[0]) : 0; pad.j = b(0); pad.f = b(1); pad.d = b(13) || b(2) || g.axes[1] > 0.6;
   const now = (b(5) || b(3) ? 1 : 0) | (b(4) ? 2 : 0) | (b(9) ? 4 : 0) | (b(0) ? 8 : 0) | (pad.x < 0 ? 16 : 0) | (pad.x > 0 ? 32 : 0), edge = now & ~pad.was; pad.was = now;
+  if (mode === 'atlas' && edge & 48) visit(atlas!.at + (edge & 16 ? -1 : 1));
   if (mode === 'map' && edge & 48) choose(chosen + (edge & 16 ? -1 : 1));
   if (edge & 1) cycle(1); if (edge & 2) cycle(-1); if (edge & 4) { if (mode === 'play') pause(); else if (mode === 'pause') resume(); } if (edge & 8 && mode !== 'play') (document.activeElement as HTMLElement)?.click?.();
 }
@@ -99,22 +102,48 @@ function front() {
 const PER = 10, MAPS = ['Crumb Valley', 'Sunbaked Sands', 'Tangle Jungle'].slice(0, Math.ceil(LEVELS.length / PER)), boards: MapView[] = [];
 let map: MapView | null = null, page = 0, chosen = 0;
 const count = (m: number) => { let done = 0, eye = 0; for (let i = m * PER; i < Math.min(LEVELS.length, (m + 1) * PER); i++) { const d = save.done[i]; if (d) done++; for (const k of [0, 1, 2]) if ((d?.eyes ?? 0) & (1 << k)) eye++; } return { done, eye }; };
+const size = (m: number) => Math.min(PER, LEVELS.length - m * PER);
+const progress = (m: number) => { const c = count(m), all = size(m); return `<span class="bar"><i style="width:${(c.done / all) * 100}%"></i></span><small>${open(m * PER) ? `${c.done}/${all} levels · ${c.eye}/${all * 3} eyes` : `Finish level ${m * PER}`}</small>`; };
 /** at: where the hero stands. to: the level to walk to next; unlock: show its padlock break, on the next board if that is where it is. */
 function openMap(o: { at?: number; to?: number; unlock?: boolean; arrive?: boolean } = {}) {
   const ready = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), at = o.at ?? (ready < 0 ? LEVELS.length - 1 : ready), over = o.to !== undefined && Math.floor(o.to / PER) !== Math.floor(at / PER);
   page = Math.floor(at / PER); const first = page * PER; map = boards[page] ??= new MapView(LEVELS.slice(first, first + PER), first, stage.scene.environment); mode = 'map'; route = null; stage.hideMenu(); snd.tension(false); snd.play([0, 4, 6][page]); chosen = at;
   map.set({ open: (i) => open(first + i), done: (i) => !!save.done[first + i], eyes: (i) => save.done[first + i]?.eyes ?? 0, at: at - first, hero: st?.p.hero ?? 0, hat: save.hat, closed: o.arrive ? 0 : o.unlock && !over ? o.to! - first : undefined });
-  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="maps">${MAPS.map((n, m) => { const c = count(m), ok = open(m * PER), all = Math.min(PER, LEVELS.length - m * PER); return `<button data-m="${m}" class="${m === page ? 'on' : ''}" ${ok && !(o.arrive || o.to !== undefined) ? '' : 'disabled'}><b>${n}</b><span class="bar"><i style="width:${(c.done / all) * 100}%"></i></span><small>${ok ? `${c.done}/${all} levels · ${c.eye}/${all * 3} eyes` : `Finish level ${m * PER}`}</small></button>`; }).join('')}</div><div class="card" hidden></div>`;
-  on('#home', () => fade(front)); on('.maps button', (b) => { const m = Number(b.dataset.m); if (m !== page && !map!.busy) turn(m); });
+  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="maps"><button id="atlas" ${o.arrive || o.to !== undefined ? 'disabled' : ''}><b>${MAPS[page]}</b>${progress(page)}<em>All maps</em></button></div><div class="card" hidden></div>`;
+  on('#home', () => fade(front)); on('#atlas', () => { if (!map!.busy) fade(() => openAtlas()); });
   map.on = (e, i) => {
     if (e === 'dot') snd.sfx('stat', i * 1.4); if (e === 'shake') snd.sfx('creak'); if (e === 'hop') snd.sfx('jump', 0); if (e === 'land') snd.sfx('land', 14);
     if (e === 'unlock') { snd.sfx('smash'); snd.sfx('pick'); toastMsg(`Level ${first + i + 1} unlocked!`); }
-    if (e === 'ready') { chosen = first + i; card(); ui.querySelectorAll<HTMLButtonElement>('.maps button').forEach((b, m) => (b.disabled = !open(m * PER))); }
+    if (e === 'ready') { chosen = first + i; card(); ui.querySelector<HTMLButtonElement>('#atlas')!.disabled = false; }
   };
   if (o.arrive) { map.arrive(); toastMsg(MAPS[page]); }
-  else if (over) { map.leave(); if (o.unlock) toastMsg(`${MAPS[page]} complete!`); setTimeout(() => { if (mode === 'map') fade(() => openMap(o.unlock ? { at: o.to, arrive: true } : { at: o.to })); }, 1500); }
+  else if (over) { if (o.unlock) openAtlas(Math.floor(o.to! / PER)); else openMap({ at: o.to }); }
   else if (o.to !== undefined) map.advance(o.to - first, !!o.unlock); else { card(); if (Object.keys(save.done).length === LEVELS.length && o.at === LEVELS.length - 1) toastMsg('Every level flattened!'); }
 }
+// All the maps on one table.
+let atlas: AtlasView | null = null;
+/** unlock: a map that has just been earned; its padlock breaks and the hero goes there. */
+function openAtlas(unlock?: number) {
+  atlas ??= new AtlasView(MAPS.map((_, m) => LEVELS.slice(m * PER, (m + 1) * PER)), stage.scene.environment); mode = 'atlas'; route = null; stage.hideMenu(); snd.tension(false); snd.play(0); const at = unlock !== undefined ? unlock - 1 : page;
+  atlas.set({ open: (m) => open(m * PER), done: (m, k) => !!save.done[m * PER + k], at, hero: st?.p.hero ?? 0, hat: save.hat, closed: unlock }); let done = 0, eye = 0; MAPS.forEach((_, m) => { const c = count(m); done += c.done; eye += c.eye; });
+  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="total"><h1>All maps</h1><p>${done}/${LEVELS.length} levels · ${eye}/${LEVELS.length * 3} hidden eyes</p></div>${MAPS.map((n, m) => `<button class="tag" data-m="${m}" ${unlock === undefined && open(m * PER) ? '' : 'disabled'}><b>${n}</b>${progress(m)}</button>`).join('')}`;
+  on('#home', () => fade(front)); on('.tag', (b) => visit(Number(b.dataset.m), true)); 
+  atlas.on = (e, i) => {
+    if (e === 'hop') snd.sfx('jump', 0); if (e === 'land') snd.sfx('land', 14); if (e === 'shake') snd.sfx('creak'); if (e === 'unlock') { snd.sfx('smash'); snd.sfx('pick'); toastMsg(`${MAPS[i]} is open!`); }
+    if (e === 'ready') { if (unlock !== undefined) { setTimeout(() => { if (mode === 'atlas') fade(() => openMap({ at: i * PER, arrive: true })); }, 700); return; } if (entering) { entering = false; turn(i); } else tag(i); }
+  };
+  if (unlock !== undefined) atlas.unlock(unlock); else tag(at);
+}
+let entering = false;
+const tag = (i: number) => ui.querySelector<HTMLElement>(`.tag[data-m="${i}"]`)?.focus({ preventScroll: true });
+/** Hops to a map; go: and straight into it. */
+function visit(i: number, go = false) {
+  if (!atlas || mode !== 'atlas' || atlas.busy || i < 0 || i >= MAPS.length) return;
+  if (!open(i * PER)) { atlas.refuse(i); snd.sfx('nope'); return; }
+  entering = go; atlas.walk(i);
+}
+$('#c').addEventListener('click', (e) => { if (mode !== 'atlas' || !atlas) return; const i = atlas.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (i >= 0) visit(i, true); });
+function atlasFrame(dt: number) { atlas!.frame(dt, innerWidth / innerHeight); ui.querySelectorAll<HTMLElement>('.tag').forEach((e, i) => { const [x, y] = atlas!.label(i); e.style.left = `${x * 100}%`; e.style.top = `${y * 100}%`; e.classList.toggle('on', i === atlas!.at); }); }
 /** Opens another board where there is something to do on it. */
 function turn(m: number) { const from = m * PER, to = Math.min(LEVELS.length, from + PER); let at = from; for (let i = from; i < to; i++) if (open(i)) { at = i; if (!save.done[i]) break; } fade(() => openMap({ at })); }
 function card() {
@@ -212,13 +241,14 @@ function frame(now: number) {
     if (slow > 0) slow -= dt; else if (!manual) { acc = Math.min(acc + dt, 0.1); while (acc >= DT) { acc -= DT; step(); } }
     if (mode === 'play') { hudFrame(); if (st.done > (inp.jump && st.done > 1.2 && !route ? 1.2 : 3.4)) finish(); }
     stage.frame(st, prev, manual ? 1 : acc / DT, dt);
-  } else if (mode === 'map') map!.frame(dt, innerWidth / innerHeight);
+  } else if (mode === 'atlas') atlasFrame(dt);
+  else if (mode === 'map') map!.frame(dt, innerWidth / innerHeight);
   else if (mode === 'front') { frontT += dt; stage.frontFrame(frontT, dt, mx, my, 9, trying < 0 ? save.hat : trying, trying >= 0); }
   if (mode !== 'pause') draw();
   // Give up resolution before giving up smoothness.
   times.push(dt); if (times.length >= 90) { const m = [...times].sort((a, b) => a - b)[45]; times.length = 0; if (!manual && !document.hidden) { if (m > 1 / 45 && quality > 0.55) { quality *= 0.85; good = 0; resize(); } else if (m < 1 / 57 && quality < 1 && ++good > 8) { quality = Math.min(1, quality / 0.92); good = 0; resize(); } } }
 }
-function draw() { renderer.info.reset(); if (mode === 'map') { post.render(map!.scene, map!.cam, map!.focus, 4.2, map!.exposure, Math.floor(clock / 83)); return; } post.render(stage.scene, stage.cam, stage.focus, 3.2, stage.world.look.exposure, Math.floor(clock / 83)); }
+function draw() { renderer.info.reset(); if (mode === 'atlas') { post.render(atlas!.scene, atlas!.cam, atlas!.focus, 5.5, 1, Math.floor(clock / 83)); return; } if (mode === 'map') { post.render(map!.scene, map!.cam, map!.focus, 4.2, map!.exposure, Math.floor(clock / 83)); return; } post.render(stage.scene, stage.cam, stage.focus, 3.2, stage.world.look.exposure, Math.floor(clock / 83)); }
 let manual = false;
 
 const boot = performance.now(); if (Q.has('bot')) console.log(`build engine: ${Math.round(boot)} ms after navigation`);
@@ -227,5 +257,5 @@ requestAnimationFrame((t) => { clock = t; frame(t); });
 // For scripts/play.mjs: load a level, replay a route the solver found, jump to a moment.
 Object.assign(window, { __smoosh: {
   start: (i: number, r?: number[][]) => { route = r ?? null; rk = rf = 0; start(i); }, state: () => ({ mode, level, t: st.t, x: st.p.x, y: st.p.y, hero: st.p.hero, hp: st.p.hp, eyes: st.eyes, beads: st.beads, falls: st.falls, done: st.done, chosen, busy: map?.busy ?? false, quality, info: { ...renderer.info.render } }),
-  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), levels: LEVELS.length, maps: () => openMap(), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, page: () => page, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
+  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), levels: LEVELS.length, maps: () => openMap(), atlas: (u?: number) => openAtlas(u), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, page: () => page, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
 } });

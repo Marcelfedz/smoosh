@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BOSSES, type Level } from '../sim/sim.ts';
 import { Bits } from './bits.ts';
-import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
-import { cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, type Figure, type Rig } from './models.ts';
+import { boil, boilStep, clay, rng, tint } from './clay.ts';
+import { cheer, Eye, figure, hatMesh, hero, letters, mesh, padlock, prop, type Figure, type Rig } from './models.ts';
 import { LOOKS, slab } from './world.ts';
 
 const STEP = 5.4, DOTS = 6, Z = [1.3, -1.5, 1.1, -1.4, 1.5, -1.2, 1.4, -1.5, 1.2, -0.4], RISE = 0.75, GREY = new THREE.Color(0x8d8793), DISC = [0x3f9a35, 0xd94f7c, 0x5a48c8, 0xd9622a, 0x2f9fb8, 0xb8703a, 0x2f8f4a, 0xa8488f];
@@ -45,7 +45,7 @@ export class MapView {
 
     // Stepping stones between levels.
     this.dots = new THREE.InstancedMesh(tint(new THREE.SphereGeometry(0.27, 14, 10).scale(1, 0.45, 1), 0xffffff), clay({ vertexColors: true, scale: 0.7 }), (levels.length - 1) * DOTS); this.dots.castShadow = this.dots.receiveShadow = true; this.dots.frustumCulled = false; this.dots.setColorAt(0, GREY); this.scene.add(this.dots); this.lit = Array((levels.length - 1) * DOTS).fill(0);
-    const lockMesh = new THREE.Group(); lockMesh.add(mesh(sculpt([{ t: 'c', a: [-0.27, 0.5, 0], b: [-0.27, 0.85, 0], r: 0.085, c: 0xc4d0de }, { t: 'c', a: [0.27, 0.5, 0], b: [0.27, 0.85, 0], r: 0.085, c: 0xc4d0de }, { t: 'c', a: [-0.27, 0.85, 0], b: [0, 1.08, 0], r: 0.085, c: 0xc4d0de, k: 0.06 }, { t: 'c', a: [0.27, 0.85, 0], b: [0, 1.08, 0], r: 0.085, c: 0xc4d0de, k: 0.06 }, { t: 'b', p: [0, 0.32, 0], s: [0.46, 0.34, 0.2], r: 0.12, c: 0xffb81c, k: 0.02 }, { t: 'e', p: [0, 0.38, 0.2], r: [0.09, 0.09, 0.06], c: 0x3a2130, k: 0.01 }, { t: 'c', a: [0, 0.36, 0.2], b: [0, 0.2, 0.2], r: 0.035, c: 0x3a2130, k: 0.02 }], 0.04)));
+    const lockMesh = padlock();
     P.forEach((p, i) => {
       const w = levels[i].world, g = new THREE.Group(), color = new THREE.Color(DISC[w]), disc = clay({ vertexColors: true, color, scale: 0.5 }); g.position.copy(p); this.scene.add(g);
       const d = mesh(prop('button'), disc); d.scale.set(1.6, 1.9, 1.6); g.add(d); const base = mesh(prop('buttonBase'), clay({ vertexColors: true, color: 0xffffff })); base.scale.set(1.5, 1, 1.5); g.add(base);
@@ -83,8 +83,6 @@ export class MapView {
     }
     plan(t, () => this.walk(from, to));
   }
-  /** Off to the next board: hops away over the edge. */
-  leave() { const a = this.stand(this.at), stops = [2.4, 4.8, 7.2, 9.8].map((d) => new THREE.Vector3(a.x + d, a.y - 0.3, a.z)); this.hopAll(stops, () => {}); }
   /** Comes in from the left, breaks the first padlock and lands on it. */
   arrive() {
     const n = this.nodes[0], to = this.stand(0); this.at = 0; this.pos.set(to.x - 7.6, to.y - 0.36, to.z); this.look.copy(n.p); this.clock = 0;
