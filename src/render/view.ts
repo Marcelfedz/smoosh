@@ -293,13 +293,17 @@ export class Stage {
     const g = (this.menu = new THREE.Group()), t = mesh(title('SMOOSH'), clay({ vertexColors: true, alive: true, scale: 0.35, bump: 0.8 })); t.position.set(0, 3.55, 0.4); t.scale.setScalar(1.12); t.name = 'title'; g.add(t);
     [0, 1, 2].forEach((h) => { const q = hero(h); q.root.position.set([-1.9, 0, 2][h], 0, 0.3); q.root.scale.setScalar(1.35); q.root.name = `h${h}`; q.root.userData.rig = q; g.add(q.root); }); this.scene.add(g);
   }
-  frontFrame(t: number, dt: number, mx: number, my: number, x: number, hat: number) {
+  private near = 0; private happy = 0;
+  hooray() { this.happy = 1.6; const y = this.sim.groundTop(9); for (const d of [-1, 1]) this.bits.cannon(9 - d * 4, y, 0.4, d, 34, [0xff7a1f, 0x59c43b, 0x7a4fd0, 0xffd23f, 0xff4f8b, 0x59d0ff], y); }
+  /** dressing: come closer and drop the title, so the hat can be seen. */
+  frontFrame(t: number, dt: number, mx: number, my: number, x: number, hat: number, dressing = false) {
+    this.near += ((dressing ? 1 : 0) - this.near) * (1 - Math.exp(-dt * 6)); this.happy = Math.max(0, this.happy - dt); this.menu!.getObjectByName('title')!.visible = this.near < 0.35;
     const st = Math.floor(t * 12), k = st / 12, g = this.menu!; this.rigs.forEach((q) => { q.root.visible = false; });
     if (st !== this.tick) {
       this.tick = st; boil.value.set((st * 0.37) % 1, (st * 0.71) % 1, (st * 0.53) % 1).multiplyScalar(0.35); boilStep.value = st % 60; const y = this.sim.groundTop(x); g.position.set(x, y, 0); (g.getObjectByName('title') as THREE.Mesh).rotation.z = Math.sin(k * 1.1) * 0.02;
-      [0, 1, 2].forEach((h) => { const q = g.getObjectByName(`h${h}`)!, rig = q.userData.rig as Rig; if (q.userData.hat !== hat) { q.userData.hat = hat; rig.hat.clear(); if (hat) rig.hat.add(hatMesh(hat)); } const b = Math.sin(k * 5 + h * 2.1), hop = Math.max(0, Math.sin(k * 1.3 + h * 2)) ** 12; rig.body.scale.set(1 - b * 0.03, 1 + b * 0.05 + hop * 0.12, 1 - b * 0.03); q.position.y = hop * 0.8; q.position.x = [-1.9, 0, 2][h]; q.rotation.y = mx * 0.5; rig.eyes.forEach((e) => { e.look(mx * 1.4 - (h - 1) * 0.4, my); e.scale.y = Math.sin(k * 0.9 + h * 3) > 0.985 ? 0.15 : 1; }); const sp = rig.hat.getObjectByName('spin'); if (sp) sp.rotation.y += 0.7; });
+      [0, 1, 2].forEach((h) => { const q = g.getObjectByName(`h${h}`)!, rig = q.userData.rig as Rig; if (q.userData.hat !== hat) { q.userData.hat = hat; rig.hat.clear(); if (hat) rig.hat.add(hatMesh(hat)); q.userData.drop = 1; } const dr = (q.userData.drop = Math.max(0, (q.userData.drop ?? 0) - 0.2)); rig.hat.scale.setScalar(1 + Math.sin(dr * 9) * dr * 0.35); rig.hat.position.y += dr * 0.5 - (q.userData.up ?? 0); q.userData.up = dr * 0.5; const b = Math.sin(k * 5 + h * 2.1), hop = this.happy > 0 ? Math.abs(Math.sin(k * 6 + h)) * 0.7 : dressing ? 0 : Math.max(0, Math.sin(k * 1.3 + h * 2)) ** 12; rig.body.scale.set(1 - b * 0.03, 1 + b * 0.05 + hop * 0.12, 1 - b * 0.03); q.position.y = hop * 0.8; q.position.x = [-1.9, 0, 2][h]; q.rotation.y = mx * 0.5; rig.eyes.forEach((e) => { e.look(mx * 1.4 - (h - 1) * 0.4, my); e.scale.y = Math.sin(k * 0.9 + h * 3) > 0.985 ? 0.15 : 1; }); const sp = rig.hat.getObjectByName('spin'); if (sp) sp.rotation.y += 0.7; });
     }
-    const z = 13.5 * Math.max(1, 1.5 / this.aspect), y = this.sim.groundTop(x); this.cam.position.set(x + mx * 0.8, y + 3.6 + my * 0.3, z); this.cam.lookAt(x, y + 2.15, 0); this.focus = z; this.cx = x; this.cy = y + 2; this.sun.target.position.set(x, y, -1); this.sun.position.set(x - 9, y + 17, 13);
+    const n = this.near, z = (13.5 - 3.3 * n) * Math.max(1, 1.5 / this.aspect), y = this.sim.groundTop(x) - 1.25 * n; this.cam.position.set(x + mx * 0.8, y + 3.6 + my * 0.3, z); this.cam.lookAt(x, y + 2.15, 0); this.focus = z; this.cx = x; this.cy = y + 2; this.sun.target.position.set(x, y, -1); this.sun.position.set(x - 9, y + 17, 13);
     for (const v of this.views) v.o.visible = false; this.beads.count = 0; this.bits.frame(dt);
   }
   hideMenu() { if (this.menu) this.menu.visible = false; this.cz = 17; }
