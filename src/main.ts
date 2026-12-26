@@ -27,6 +27,8 @@ const HINTS: Record<string, string> = {
   croc: 'Crocodiles make fine stepping stones, until they shiver and dive', frog: 'Frogs leap right at you. Move, then jump on them', snapper: 'Do not step near the snapper. Only Thud, a pellet or a thrown Noodle can flatten it', fish: 'Fish leap in rhythm. Watch once, then go',
   toad: 'Run under the big toad when it jumps. When it is out of breath, jump on it', totem: 'Every two hits the totem loses a head. Get on top when it is dizzy',
   monkey: 'Monkeys throw where you are. Keep moving and their bananas miss',
+  ice: 'Ice! The light ones slide. Thud does not', snowball: 'Snowballs grow as they roll. Jump early, or let Thud slam them', penguin: 'A penguin that flops down is about to slide. Jump over it', wisp: 'Wisps only bite while they glow',
+  yeti: 'Jump the snowballs. When it is dizzy, jump on its head', walrus: 'Icicles fall where you stand: keep moving. Get on its back when it is dizzy',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
