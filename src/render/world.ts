@@ -10,6 +10,8 @@ export interface Look {
   key: number; keyI: number; fill: [number, number, number]; exposure: number; bead: number; dress: [string, number][]; back: [string, number][];
   /** What hangs from the studio ceiling, the big disc in the sky, a tiled wall behind it all, and the light a hero carries in the dark. */
   hang?: { p: string; every: number; color?: number }; disc?: 'sun' | 'moon'; wall?: [number, number, string[]]; lamp?: number;
+  /** What drifts through the air. */
+  fall?: { color: number; size: number; speed: number };
 }
 export const LOOKS: Look[] = [
   { sky: [0x57c8ec, 0xd9f3e6], body: 0x9a5a38, strata: [0xc27a4a, 0x7d452b, 0xe0a466], top: 0x7cbf52, topDark: 0x5da344, box: 0xe9a24f, box2: 0xd4803a, shelf: 0xf4c95d, hills: [0x74b765, 0x62ab8e, 0x86c4c0], key: 0xfff0d6, keyI: 3.3, fill: [0xbfe8ff, 0x9a7a4a, 1.15], exposure: 1, bead: 0xffd23f, dress: [['flower', 0.5], ['bush', 0.24], ['tree', 0.26]], back: [['tree', 1.5], ['bush', 2]], hang: { p: 'cloud', every: 10 }, disc: 'sun' },
@@ -22,6 +24,9 @@ export const LOOKS: Look[] = [
   // Map 3: the jungle floor, then the ruins at sunset.
   { sky: [0x2fa890, 0xe6f2b0], body: 0x6e4a34, strata: [0x8a6244, 0x563826, 0x9a7a4a], top: 0x4fa04c, topDark: 0x3a8440, box: 0x9a6a3c, box2: 0x7e5430, shelf: 0xffb84f, hills: [0x3f8f5a, 0x4f9f7a, 0x7fbf9a], key: 0xfff2c8, keyI: 3.3, fill: [0xc8ffe0, 0x5a7a3a, 1.2], exposure: 1.02, bead: 0xffd23f, dress: [['fern', 0.36], ['bigflower', 0.26], ['jungletree', 0.26], ['bush', 0.12]], back: [['jungletree', 1.6], ['jungletree', 1.9], ['fern', 2.6]], hang: { p: 'vine', every: 8 } },
   { sky: [0x4a3f96, 0xffa07a], body: 0x7d867c, strata: [0x98a192, 0x656e68, 0xa8b09c], top: 0x79b04e, topDark: 0x5f943c, box: 0x8f988a, box2: 0x747e76, shelf: 0xff9a6a, hills: [0x6a5a96, 0x7f6aa6, 0xb07fae], key: 0xffc890, keyI: 3.3, fill: [0xc0a8ff, 0x5a6a4a, 1.25], exposure: 1.05, bead: 0x7af0d8, dress: [['ruin', 0.32], ['idol', 0.2], ['fern', 0.3], ['bigflower', 0.18]], back: [['idol', 2.4], ['ruin', 2.4], ['jungletree', 1.6]], hang: { p: 'vine', every: 13, color: 0x5a6a8a }, disc: 'sun', lamp: 8 },
+  // Map 4: snowy slopes, then the cave under the ice.
+  { sky: [0x4f9fe6, 0xe4f1ff], body: 0x7f9fc8, strata: [0xa8c4e4, 0x6482b0, 0xc4d8f0], top: 0xe9f0fb, topDark: 0xc4d4ec, box: 0x6fa0d4, box2: 0x5a88bc, shelf: 0xffb45f, hills: [0xd8e6f8, 0xb4cdec, 0x9ab8e0], key: 0xfff4e0, keyI: 2.9, fill: [0xcfe4ff, 0x8fa4c8, 1.05], exposure: 0.9, bead: 0xff9a3f, dress: [['pine', 0.4], ['snowman', 0.16], ['rock', 0.14], ['iceshard', 0.3]], back: [['pine', 1.7], ['pine', 2.1], ['iceshard', 2]], hang: { p: 'cloud', every: 11 }, disc: 'sun', fall: { color: 0xffffff, size: 0.075, speed: 1.3 } },
+  { sky: [0x142a5a, 0x3f9fa8], body: 0x35568f, strata: [0x4a72b0, 0x284478, 0x6a94cc], top: 0x8fcdea, topDark: 0x68a8d0, box: 0x5a6fc0, box2: 0x475aa6, shelf: 0xffd76b, hills: [0x2f5a98, 0x3a5fa8, 0x2f4a88], key: 0xd0ecff, keyI: 2.6, fill: [0x9fe0ff, 0x4a4a9a, 1.35], exposure: 1.05, bead: 0xffe27a, dress: [['iceshard', 0.55], ['crystal', 0.3], ['snowman', 0.15]], back: [['iceshard', 2.8], ['crystal', 2.4]], hang: { p: 'icehang', every: 7 }, lamp: 20, fall: { color: 0xbff4ff, size: 0.05, speed: 0.5 } },
 ];
 
 const FRONT = 1.15, BACK = -2.9;

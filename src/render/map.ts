@@ -7,7 +7,7 @@ import { boil, boilStep, clay, rng, tint } from './clay.ts';
 import { cheer, Eye, figure, hatMesh, hero, letters, mesh, padlock, prop, type Figure, type Rig } from './models.ts';
 import { LOOKS, slab } from './world.ts';
 
-const STEP = 5.4, DOTS = 6, Z = [1.3, -1.5, 1.1, -1.4, 1.5, -1.2, 1.4, -1.5, 1.2, -0.4], RISE = 0.75, GREY = new THREE.Color(0x8d8793), DISC = [0x3f9a35, 0xd94f7c, 0x5a48c8, 0xd9622a, 0x2f9fb8, 0xb8703a, 0x2f8f4a, 0xa8488f];
+const STEP = 5.4, DOTS = 6, Z = [1.3, -1.5, 1.1, -1.4, 1.5, -1.2, 1.4, -1.5, 1.2, -0.4], RISE = 0.75, GREY = new THREE.Color(0x8d8793), DISC = [0x3f9a35, 0xd94f7c, 0x5a48c8, 0xd9622a, 0x2f9fb8, 0xb8703a, 0x2f8f4a, 0xa8488f, 0x3f86d8, 0x4a5ac0];
 interface Node { p: THREE.Vector3; disc: THREE.MeshStandardMaterial; group: THREE.Group; lock: THREE.Object3D; eyes: Eye[]; blanks: THREE.Object3D[]; open: number; color: THREE.Color; shake: number; pop: number }
 export type MapEvent = 'dot' | 'shake' | 'unlock' | 'hop' | 'land' | 'ready';
 

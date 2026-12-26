@@ -57,6 +57,9 @@ export function sfx(k: string, v = 0) {
     case 'boss': tone(80, 55, 0.9, 0.8, 'sawtooth'); tone(84, 50, 0.9, 0.5, 'square', 0.05); break;
     case 'charge': tone(90, 260, 0.4, 0.4, 'sawtooth'); break;
     case 'leap': tone(120, 480, 0.35, 0.45, 'triangle'); break;
+    case 'squeak': tone(900, 1500, 0.12, 0.2, 'triangle'); break;
+    case 'poof': hiss(1200, 0.7, 0.25, 0.4, 0, 'lowpass', fx, 300); break;
+    case 'roar': tone(150, 70, 0.7, 0.55, 'sawtooth'); hiss(400, 0.8, 0.6, 0.35, 0, 'lowpass'); break;
     case 'croak': tone(170, 120, 0.12, 0.3, 'sawtooth'); tone(210, 130, 0.12, 0.25, 'sawtooth', 0.13); break;
     case 'snap': tone(900, 200, 0.07, 0.35, 'square'); hiss(2500, 2, 0.05, 0.35); break;
     case 'plop': tone(260, 620, 0.1, 0.16, 'sine'); break;
@@ -101,6 +104,8 @@ const SONGS: Song[] = [
   { bpm: 92, root: 57, chords: [[0, 3, 7], [1, 5, 8], [0, 3, 7], [8, 12, 15]], hook: ['0...3.1.', '0.......', '7...8.7.', '3.......', 'c...8.7.', '5.3.1...', '3.1.0...', '........'], swing: 0.1, lead: 'triangle', soft: 1 },
   { bpm: 122, root: 60, chords: [[0, 4, 7], [0, 5, 9], [2, 5, 9], [7, 11, 14]], hook: ['0.4.7.9.', '7.4.....', '9.7.5.4.', '2.5.....', '4.7.c.9.', '7.9.5...', '4.2.5.b.', '7.......'], swing: 0.24, lead: 'sine', soft: 1.35 },
   { bpm: 100, root: 55, chords: [[0, 3, 10], [5, 8, 12], [3, 7, 10], [7, 10, 14]], hook: ['0..3..7.', 'a...7...', '8..7..5.', '3.......', '7..a..c.', 'f...c...', 'a..7..5.', '7.......'], swing: 0, lead: 'triangle', soft: 1.1 },
+  { bpm: 116, root: 65, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], hook: ['c.7.4.7.', 'b.7.2...', 'c.9.4.9.', '9.5.0...', 'c.e.c.7.', 'b.7.b.e.', 'g.e.c.9.', 'c.......'], swing: 0.16, lead: 'triangle', soft: 1 },
+  { bpm: 88, root: 58, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], hook: ['7...c...', 'f...c...', 'a..7..3.', '2.......', '7...a.c.', 'f..c..8.', 'a...7...', '5.......'], swing: 0, lead: 'sine', soft: 1.45 },
 ];
 let song = -1, step = 0, next = 0, timer = 0, tense = false;
 /** -1 stops the band. */
