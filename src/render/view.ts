@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { A, bossHeight, BOSSES, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
 import { Bits } from './bits.ts';
 import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
-import { bubble, cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, title, type Figure, type Rig } from './models.ts';
+import { bubble, cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, release, title, type Figure, type Rig } from './models.ts';
 import { LOOKS, slab, World } from './world.ts';
 
 interface View { i: number; d: Ent; o: THREE.Object3D; up: (e: Float64Array, o: number, t: number, s: State) => void; wide: number }
@@ -37,7 +37,7 @@ export class Stage {
   hat(i: number) { if (i === this.hatId) return; this.hatId = i; for (const g of this.rigs) { g.hat.clear(); if (i) g.hat.add(hatMesh(i)); } }
 
   load(sim: Sim, s: State) {
-    this.world?.dispose(); this.dyn.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.dyn.clear(); this.views = []; if (this.menu) this.menu.visible = false;
+    this.world?.dispose(); release(this.dyn); this.dyn.clear(); this.views = []; if (this.menu) this.menu.visible = false;
     this.sim = sim; this.world = new World(sim.L); this.scene.add(this.world.group);
     const K = this.world.look; this.sun.color.set(K.key); this.sun.intensity = K.keyI; this.hemi.color.set(K.fill[0]); this.hemi.groundColor.set(K.fill[1]); this.hemi.intensity = K.fill[2];
     this.scene.background = new THREE.Color(K.sky[1]); this.lamp.intensity = K.lamp ?? 0;

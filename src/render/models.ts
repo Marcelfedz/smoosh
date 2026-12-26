@@ -9,7 +9,14 @@ let live: THREE.MeshStandardMaterial, shiny: THREE.MeshStandardMaterial;
 const mats = () => { live ??= clay({ vertexColors: true, alive: true, scale: 0.5, bump: 0.6 }); shiny ??= clay({ vertexColors: true, alive: false, scale: 0.5, bump: 0.12, rough: 0.12 }); return { live, shiny }; };
 export function mesh(g: THREE.BufferGeometry, mat = mats().live) { const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; return m; }
 const memo = new Map<string, THREE.BufferGeometry>();
-const once = (k: string, f: () => THREE.BufferGeometry) => { let g = memo.get(k); if (!g) memo.set(k, (g = f())); return g; };
+const once = (k: string, f: () => THREE.BufferGeometry) => { let g = memo.get(k); if (!g) { memo.set(k, (g = f())); g.userData.shared = true; } return g; };
+/** Gives back everything under o that was made for it alone. Shared models stay. */
+export function release(o: THREE.Object3D) {
+  o.traverse((q) => {
+    if (q instanceof THREE.InstancedMesh) q.dispose(); if (q instanceof THREE.DirectionalLight) q.dispose();
+    if (!(q instanceof THREE.Mesh)) return; if (!q.geometry.userData.shared) q.geometry.dispose(); if (q.material !== live && q.material !== shiny) (q.material as THREE.Material).dispose();
+  });
+}
 
 /** A soap bubble: clear in the middle, bright at the rim. */
 export function bubble(color: number): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
