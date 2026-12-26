@@ -63,7 +63,7 @@ export class World {
   private bins = new Map<string, THREE.BufferGeometry[]>();
   constructor(L: Level) {
     const K = (this.look = LOOKS[L.world]), r = rng(L.name.length * 131 + L.end);
-    const put = (g: THREE.BufferGeometry, x: number, layer = 'a') => { const k = `${layer}${Math.floor(x / 26)}`; (this.bins.get(k) ?? this.bins.set(k, []).get(k)!).push(g); };
+    const put = (g: THREE.BufferGeometry, x: number, layer = 'a') => { let k = `${layer}${Math.floor(x / 26)}`; if (L.free) { g.computeBoundingBox(); k += `,${Math.floor((g.boundingBox!.min.y + g.boundingBox!.max.y) / 2 / 15)}`; } /* towers are cut by height too */ (this.bins.get(k) ?? this.bins.set(k, []).get(k)!).push(g); };
     const place = (name: string, x: number, y: number, z: number, s: number, yaw = 0, layer = 'a', color?: number) => {
       const g = prop(name).clone(); if (color !== undefined) tint(g, color);
       g.scale(s, s, s).rotateY(yaw).translate(x, y, z); put(g, x, layer);
@@ -129,10 +129,11 @@ export class World {
     });
     // Hung from the studio ceiling.
     const night = K.disc === 'moon', H = K.hang;
-    if (H) for (let x = -10; x < L.end + 20; x += H.every) place(H.p, x + r() * 4, base(x) + (night ? 5 + r() * 9 : 7.5 + r() * 5), -17 - r() * 9, night ? 0.6 + r() * 0.7 : 0.8 + r() * 0.6, 0, 'b', H.color);
+    const top = Math.max(0, ...L.boxes.map((b) => b.y + b.h - base(b.x))); // towers need sky all the way up
+    if (H) for (let up = 0; up < Math.max(1, top - 4); up += 11) for (let x = -10; x < L.end + 20; x += H.every) place(H.p, x + r() * 4, up + base(x) + (night ? 5 + r() * 9 : 7.5 + r() * 5), -17 - r() * 9, night ? 0.6 + r() * 0.7 : 0.8 + r() * 0.6, 0, 'b', H.color);
     if (K.wall) { // indoors: a tiled wall with shelves
       const [t1, t2, things] = K.wall;
-      for (let x = -30; x < L.end + 30; x += 4.4) for (let q = 0; q < 6; q++) { const y = base(x) - 3 + q * 4.4; put(slab(x + 0.08, y + 0.08, 4.24, 4.24, -31, -30, 0.16, (Math.round(x / 4.4) + q) % 2 ? t1 : t2, 0.05, q), x, 'b'); }
+      for (let x = -30; x < L.end + 30; x += 4.4) for (let q = 0; q < 6 + Math.ceil(top / 4.4); q++) { const y = base(x) - 3 + q * 4.4; put(slab(x + 0.08, y + 0.08, 4.24, 4.24, -31, -30, 0.16, (Math.round(x / 4.4) + q) % 2 ? t1 : t2, 0.05, q), x, 'b'); }
       for (let x = -20; x < L.end + 20; x += 13) { const y = base(x + 5) + 8.4; put(slab(x, y, 9.5, 0.5, -28, -24, 0.18, 0xc98a4b, 0.05), x, 'b'); for (let q = 0; q < 4; q++) place(things[(r() * things.length) | 0], x + 1.3 + q * 2.3, y + 0.45, -26, 1.2 + r() * 0.3, (r() - 0.5) * 0.5, 'b'); }
     }
     for (let x = night ? 26 : 22; x < L.end + 30; x += 95) if (K.disc) place(night ? 'moon' : 'sun', x, base(x) + 9.5, -30, night ? 1.2 : 1.1, 0, 'b', undefined);
@@ -140,11 +141,11 @@ export class World {
     const mat = clay({ vertexColors: true }), matB = clay({ vertexColors: true, scale: 0.13, bump: 0.55, glow: 0.1 });
     for (const [k, list] of this.bins) {
       const g = mergeGeometries(list.map((q) => { const c = q.index ? q : tint(q, 0xffffff); for (const n of Object.keys(c.attributes)) if (!['position', 'normal', 'color'].includes(n)) c.deleteAttribute(n); return c; }))!;
-      const m = new THREE.Mesh(g, k[0] === 'a' ? mat : matB); m.castShadow = k[0] === 'a'; m.receiveShadow = true; this.group.add(m); list.forEach((q) => q.dispose());
+      const m = new THREE.Mesh(g, k[0] === 'a' ? mat : matB); m.castShadow = k[0] === 'a'; g.computeBoundingSphere(); m.receiveShadow = true; this.group.add(m); list.forEach((q) => q.dispose());
     }
     this.bins.clear();
     // Backdrop: a painted sheet.
-    const h = 90, w = L.end + 160, bg = new THREE.PlaneGeometry(w, h, 2, 24), col = new Float32Array(bg.attributes.position.count * 3), A = new THREE.Color(K.sky[0]), B2 = new THREE.Color(K.sky[1]), c = new THREE.Color();
+    const h = 90 + top * 2, w = L.end + 160, bg = new THREE.PlaneGeometry(w, h, 2, 24), col = new Float32Array(bg.attributes.position.count * 3), A = new THREE.Color(K.sky[0]), B2 = new THREE.Color(K.sky[1]), c = new THREE.Color();
     for (let i = 0; i < bg.attributes.position.count; i++) { const t = Math.min(1, Math.max(0, bg.attributes.position.getY(i) / 34 + 0.35)); c.copy(B2).lerp(A, t); col.set([c.r, c.g, c.b], i * 3); }
     bg.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const sheet = new THREE.Mesh(bg, clay({ vertexColors: true, scale: 0.06, bump: 0.35, glow: 0.35 })); sheet.position.set(L.end / 2, base(L.end / 2) + 2, -38); this.group.add(sheet);

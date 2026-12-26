@@ -5,8 +5,10 @@
  */
 import { Sim, gy } from '../src/sim/sim.ts';
 import { LEVELS } from '../src/sim/levels.ts';
+import { mirror } from '../src/sim/builder.ts';
 const all = process.argv.includes('--all'); let bad = 0;
-LEVELS.forEach((L, l) => {
+LEVELS.forEach((L0, l) => {
+  const L = L0.start[0] > L0.end * 0.8 && L0.ents.find((e) => e.k === 'goal').x < L0.end * 0.2 ? mirror(L0, L0.name) : L0; // a level that runs left is measured the way it is played
   const sim = new Sim(L), gs = [...L.grounds].sort((a, b) => a.x0 - b.x0);
   for (let i = 0; i + 1 < gs.length; i++) {
     const a = gs[i], b = gs[i + 1]; if (b.x0 - a.x1 < 1) continue; const mine = L.ents.map((e, q) => ({ e, q })).filter(({ e }) => e.k === 'bead' && e.x > a.x1 - 0.8 && e.x < b.x0 + 0.8 && !L.ents.some((v) => v.k === 'steam' && Math.abs(v.x - e.x) < 0.3)); // columns inside steam are ridden, not jumped

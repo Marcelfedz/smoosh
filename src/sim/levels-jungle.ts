@@ -1,4 +1,5 @@
 /** The third map: five levels on the jungle floor and five through the ruins. */
+import { canopy as giantTree, temple } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
@@ -59,24 +60,6 @@ function monkeys(): Level {
   return b.done();
 }
 
-function canopy(): Level {
-  const b = new B('Up the Canopy', 6, ALL, 85); let o: At, g: At;
-  o = b.g(12, 0, 0.5, 0); b.beads(5, 1.3, 5);
-  // Climb from branch to branch.
-  o = b.g(16); b.shelf(o.x + 3, o.y + 2.6, 3).shelf(o.x + 8, o.y + 5, 3).shelf(o.x + 3.4, o.y + 7.4, 3).beads(o.x + 3.6, o.y + 3.5, 3).beads(o.x + 8.6, o.y + 5.9, 3).beads(o.x + 4, o.y + 8.3, 3); b.add('buzz', o.x + 6.4, o.y + 6.4, { dx: 2.6 }); b.shelf(o.x + 10, o.y + 9.4, 4);
-  b.up(9.4); o = b.g(10, 0, 0.6, 0); b.check(o, 2); b.add('frog', o.x + 6, o.y, { a: o.x + 4, b: o.x + 9 });
-  b.pegs(3, 5.4, 0, 0.3); b.eye(b.x - 9.4, b.y - 1.6, 0); b.shelf(b.x - 10.6, b.y - 2.4, 2.4);
-  o = b.g(9); b.check(o, 2); b.add('snapper', o.x + 5.6, o.y);
-  g = b.gap(12, 0); b.mover(g.x + 0.8, g.y - 1, 2.4, 0, 4.4, 4); b.mover(g.x + 4.8, g.y + 3.4, 2.4, 0, -4.4, 4); b.mover(g.x + 8.8, g.y - 1, 2.4, 0, 4.4, 4); b.beads(g.x + 5.6, g.y + 4.8, 2); b.eye(g.x + 6, g.y + 7.6, 1);
-  o = b.g(12); b.check(o, 2); b.gate(o.e - 1.2, o.y, 10, 1, o.x + 7.6, o.y, true); b.shelf(o.x + 4, o.y + 3.4, 2.4); b.add('monkey', o.x + 5.2, o.y + 3.4, { h: 1 });
-  // Down again through the hollow trunk.
-  g = b.gap(4); b.box(g.x + 4, g.y - 9, 1.2, 15); for (let i = 0; i < 3; i++) b.add('crack', g.x, g.y - 0.9 - i * 3, { w: 4, h: 0.9 }); for (const y of [1.5, 2.3, 4.5, 5.3]) b.add('bead', g.x + 2, g.y - y);
-  b.x = g.x; b.y = g.y - 12; o = b.g(16); b.check(o, 7); b.tunnel(o.x + 9, o.y, 5, 9);
-  b.crocs(4, 3.4, 4.4); b.eye(b.x - 7.2, b.y + 5, 2);
-  b.g(18, 0, 0.7, 0.2);
-  return b.done();
-}
-
 function toad(): Level {
   const b = new B('The Big Toad', 6, ALL, 95); let o: At, g: At;
   o = b.g(12, 0, 0.6, 0); b.beads(5, 1.4, 5);
@@ -128,23 +111,6 @@ function garden(): Level {
   return b.done();
 }
 
-function falls(): Level {
-  const b = new B('Leaky Temple', 7, ALL, 90); let o: At, g: At;
-  o = b.g(11); b.beads(5, 1, 4);
-  g = b.water(16, [5, 11]); b.add('faller', g.x + 1, g.y, { w: 2 }).add('faller', g.x + 7, g.y + 0.4, { w: 2 }).add('faller', g.x + 12.4, g.y, { w: 2 }); b.beads(g.x + 2, g.y + 1.6, 3, 5.6);
-  b.up(3); o = b.g(9); b.check(o, 2); b.add('frog', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8.4 });
-  b.up(-6); o = b.g(17); b.check(o, 3); b.cracked(o.x + 6, o.y, 1.4, 8); b.tunnel(o.x + 9.4, o.y, 5, 9);
-  g = b.gap(8, 6); b.add('steam', g.x + 4, g.y - 6, { w: 3.6, h: 13.5 }); b.col(g.x + 4, g.y + 0.5, 5); b.add('cutter', g.x + 4, g.y + 9.6, { w: 3, a: 1, per: 3 });
-  o = b.g(10); b.check(o, 2); b.add('monkey', o.x + 8, o.y, { h: 1 }); b.shelf(o.x + 3, o.y + 4.2, 2.6); b.eye(o.x + 4.3, o.y + 7.4, 0);
-  g = b.water(20, [7, 13.4]); b.add('peg', g.x + 4.4, g.y + 4.3).add('peg', g.x + 10, g.y + 4.7).add('peg', g.x + 15.6, g.y + 4.3); b.eye(g.x + 11.6, g.y + 6, 1);
-  o = b.g(14); b.check(o, 2); b.box(o.x + 4, o.y + 4.6, 6, 0.8); b.add('steam', o.x + 12, o.y, { w: 2.8, h: 8 }); b.gate(o.e - 1, o.y, 11, 1, o.x + 6, o.y + 5.4, true); b.add('snapper', o.x + 7, o.y);
-  b.crocs(2, 3.6, 3.8); o = b.g(5); b.add('burner', o.x + 2.6, o.y, { per: 2.4, on: 1.1 }); b.crocs(2, 3.6, 3.8);
-  o = b.g(9); b.check(o, 2); b.power(o.x + 4, o.y, 'springs'); b.shelf(o.x + 5.4, o.y + 6.6, 2.6); b.eye(o.x + 6.7, o.y + 7.4, 2);
-  g = b.gap(9, 1); b.fallersAt(g.x + 0.9, g.y, 2, 4);
-  b.g(18);
-  return b.done();
-}
-
 function moonlit(): Level {
   const b = new B('The Long Way Round', 7, ALL, 100); let o: At, g: At;
   o = b.g(12); b.beads(5, 1, 5);
@@ -180,4 +146,4 @@ function totem(): Level {
   return b.done();
 }
 
-export const JUNGLE: Level[] = [welcome(), crossing(), monkeys(), canopy(), toad(), ruins(), garden(), falls(), moonlit(), totem()];
+export const JUNGLE: Level[] = [welcome(), crossing(), monkeys(), giantTree(), toad(), ruins(), garden(), temple(), moonlit(), totem()];

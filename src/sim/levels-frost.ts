@@ -1,4 +1,5 @@
 /** The fourth map: five levels up the snowy slopes and five in the cave under the ice. */
+import { icefall, wrongWay } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
@@ -140,22 +141,6 @@ function lake(): Level {
   return b.done();
 }
 
-function shaft(): Level {
-  const b = new B('Icefall', 9, ALL, 95); let o: At, g: At;
-  o = b.g(11); b.beads(5, 1, 4);
-  o = b.g(15); b.shelf(o.x + 3, o.y + 2.6, 3).shelf(o.x + 7.6, o.y + 5.2, 3).shelf(o.x + 3.2, o.y + 7.8, 3).shelf(o.x + 9.4, o.y + 9.6, 4); b.beads(o.x + 3.5, o.y + 3.5, 3).beads(o.x + 8.1, o.y + 6.1, 3).beads(o.x + 3.7, o.y + 8.7, 3); b.add('wisp', o.x + 6.6, o.y + 6.4, { per: 3 });
-  b.up(9.6); o = b.g(9); b.check(o, 2); b.add('fork', o.x + 5, o.y + 6).add('fork', o.x + 7.4, o.y + 6);
-  b.pegs(4, 5.2, -2, -0.3); b.add('cutter', b.x - 12, b.y + 10, { w: 3.2, a: 0.9, per: 2.8 }); b.shelf(b.x - 9.6, b.y - 3, 2.4); b.eye(b.x - 8.4, b.y - 2.2, 0);
-  o = b.rink(14); b.check(o, 0.8); b.add('penguin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8 }); b.add('burner', o.x + 11, o.y, { per: 2.6, on: 1.1 });
-  o = b.g(12); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 7.6, o.y, true); b.add('wisp', o.x + 4.6, o.y + 0.2);
-  g = b.gap(8, 5); b.add('steam', g.x + 4, g.y - 6, { w: 3.6, h: 12.5 }); b.col(g.x + 4, g.y + 0.5, 4);
-  o = b.g(13); b.check(o, 2); b.box(o.x + 4, o.y + 1.02, 6, 6); b.beads(o.x + 4.8, o.y + 0.5, 5); b.shelf(o.x + 0.8, o.y + 4.2, 1.8); b.eye(o.x + 7, o.y + 8.4, 1);
-  o = b.g(20, 0, 0.8, 1.6, 2.4); b.add('snowball', o.e - 0.4, o.y + 2.4, { a: o.x, b: o.e - 0.4, per: 0.8, v: 5.4 }); b.power(o.x + 1.6, o.y, 'shield');
-  g = b.gap(10, 0); b.fallersAt(g.x + 0.9, g.y, 3, 3); b.eye(g.x + 5, g.y + 6, 2);
-  b.g(18);
-  return b.done();
-}
-
 function walrus(): Level {
   const b = new B('Old Man Walrus', 9, ALL, 120); let o: At, g: At;
   o = b.g(12); b.beads(5, 1, 5);
@@ -172,4 +157,4 @@ function walrus(): Level {
   return b.done();
 }
 
-export const FROST: Level[] = [first(), slopes(), avalanche(), village(), yeti(), under(), echoes(), lake(), shaft(), walrus()];
+export const FROST: Level[] = [first(), wrongWay(slopes()), avalanche(), village(), yeti(), under(), echoes(), lake(), icefall(), walrus()];

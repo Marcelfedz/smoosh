@@ -22,7 +22,8 @@ Fifty levels on five maps: Crumb Valley, Sunbaked Sands, Tangle Jungle, Frostbit
 
 ![All maps](docs/maps.png)
 
- A road joins the levels of each map: finish one and the next padlock bursts open.
+Some run to the right; others climb a tower, flee a rising flood, go down a cave, send you back with a key or run to the left.
+A road joins the levels of each map: finish one and the next padlock bursts open.
 
 ![The road](docs/road.png)
 
@@ -67,6 +68,7 @@ There are no image, model or sound files. Figures are sculpted from distance fie
 
 - `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
 - `node scripts/creatures.mjs` checks enemies, dangers and the later bosses one by one.
+- `node scripts/human.mjs` checks that a person with imperfect timing can get every hidden eye, and `node scripts/solve.mjs --nokey=1` that a level cannot be finished without its key.
 - `node scripts/beads.mjs` takes every bead of every level, `node scripts/flow.mjs` checks that rows of beads follow a real jump.
 - `node scripts/memory.mjs` checks that nothing piles up on the graphics card.
 - `node scripts/powers.mjs` checks the rules of the powers.
