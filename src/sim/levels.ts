@@ -241,7 +241,7 @@ function chase(): Level {
   b.add('chaser', -6, 0, { a: 16, b: 82, v: 5.6 });
   o = b.g(20, 0, 0.8, 0, 0.6); b.beads(o.x + 3, o.y + 1.6, 12, 1.3); b.add('urchin', o.x + 13, o.y, { a: o.x + 11, b: o.x + 15 });
   g = b.gap(4); b.beads(g.x, g.y + 2, 4, 1.3, 0.8);
-  o = b.g(14, 0, 1, 0.4); b.box(o.x + 9, o.y, 1.6, 2.2); b.beads(o.x + 2, o.y + 1.6, 5);
+  o = b.g(14, 0, 1, 0.4); b.add('crack', o.x + 9, o.y, { w: 1.6, h: 2.6 }); b.beads(o.x + 2, o.y + 1.6, 5);
   g = b.gap(6.5); b.beads(g.x, g.y + 2.4, 5, 1.5, 1.2);
   o = b.g(20, 0, -0.6, 0.4, 0); b.add('slug', o.x + 6, o.y, { a: o.x + 4, b: o.x + 9 }).add('slug', o.x + 14, o.y, { a: o.x + 11, b: o.x + 17 }); b.beads(o.x + 3, o.y + 1.4, 12, 1.3);
   g = b.gap(9, 1.4); b.add('faller', g.x + 3.4, g.y - 0.6, { w: 2.2 });

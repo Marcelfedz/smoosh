@@ -56,6 +56,7 @@ export function sfx(k: string, v = 0) {
     case 'boss': tone(80, 55, 0.9, 0.8, 'sawtooth'); tone(84, 50, 0.9, 0.5, 'square', 0.05); break;
     case 'charge': tone(90, 260, 0.4, 0.4, 'sawtooth'); break;
     case 'leap': tone(120, 480, 0.35, 0.45, 'triangle'); break;
+    case 'plunge': tone(620, 60, 1.5, 0.4, 'triangle'); break;
     case 'chase': hiss(120, 0.7, 1.6, 1, 0, 'lowpass'); tone(60, 40, 1.4, 0.7, 'sawtooth'); break;
     case 'bosshit': tone(300, 60, 0.35, 0.6, 'square'); hiss(900, 1, 0.2, 0.5); break;
     case 'bossdead': for (let i = 0; i < 7; i++) { tone(400 - i * 40, 60, 0.2, 0.4, 'square', i * 0.12); hiss(700, 0.8, 0.2, 0.5, i * 0.12, 'lowpass'); } [0, 4, 7, 12].forEach((n, i) => tone(392 * 2 ** (n / 12), 392 * 2 ** (n / 12), 0.5, 0.3, 'triangle', 0.95 + i * 0.11)); break;

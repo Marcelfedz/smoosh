@@ -107,7 +107,7 @@ export class Stage {
 
   private creature(d: Ent, i: number, g: THREE.Group) {
     const k = d.k === 'chaser' ? 'pin' : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
-    let yaw = 0, roll = 0, lastX = d.x;
+    let puff = 0, yaw = 0, roll = 0, lastX = d.x;
     const up: View['up'] = (e, o, t, s) => {
       const x = e[o + X], y = e[o + Y], st = e[o + S], k2 = e[o + T], alive = e[o + A] > 0, t12 = Math.floor(t * 12) / 12, p = s.p;
       g.visible = true; g.position.set(x, y, 0);
@@ -136,7 +136,7 @@ export class Stage {
         case 'toast': case 'wave': g.visible = alive; g.rotation.z = d.k === 'toast' ? t12 * 7 + i : 0; if (d.k === 'wave') { g.scale.set(e[o + VX] < 0 ? -1 : 1, 0.8 + Math.sin(t12 * 20) * 0.2, 1); } break;
         case 'pin': case 'chaser': {
           const big = d.k === 'chaser' ? 1.75 : 1; roll -= (x - lastX) / (1.2 * big); lastX = x; f.parts.roll.rotation.z = roll; let sq = 1; const face = f.parts.face; face.rotation.z = Math.sin(t12 * 10) * 0.08;
-          if (d.k === 'chaser') { g.visible = st === 1 || (st === 2 && k2 < 0); if (st === 0) g.visible = false; g.scale.setScalar(big); break; }
+          if (d.k === 'chaser') { g.visible = st > 0 && st < 4; const q = st === 1 ? 1 - Math.exp(-k2 * 9) * Math.cos(k2 * 26) * 0.32 : 1 + Math.min(0.16, Math.abs(e[o + VY]) * 0.009); g.scale.set(big / Math.sqrt(q), big * q, big); if (st === 1 && Math.floor(t * 12) !== puff) { puff = Math.floor(t * 12); this.burst(x - 1.4, y + 0.2, 2, [LOOKS[this.sim.L.world].top], 3.5, 0.13); } if (st === 3) f.eyes.forEach((c, n) => c.look(Math.cos(t12 * 9 + n * 2), Math.sin(t12 * 9 + n * 2))); break; }
           if (st === 1) sq = 1 - Math.min(0.2, k2 * 0.25); if (st === 3) { face.rotation.z = Math.sin(t12 * 5) * 0.4; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } if (st === 4) sq = 0.55 + Math.min(0.45, k2 * 0.7); if (st === 6 || st === 8) sq = 1 + Math.min(0.2, Math.abs(e[o + VY]) * 0.012);
           if (st === 5) { sq = Math.max(0.06, 1 - k2 / 1.6); if (k2 > 2.4) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
         }
@@ -196,7 +196,7 @@ export class Stage {
     if (boss) { tx = (boss.d.a! + boss.d.b!) / 2 * 0.65 + x * 0.35; ty = boss.d.y + 4; tz = 24.5; }
     // Hold still on the peg: following the swing would make the whole world sway.
     if (p.swing >= 0) { const d = L.ents[p.swing]; tx = d.x + p.face * 2; ty = d.y - 1.5; }
-    if (L.ents.some((d, i) => d.k === 'chaser' && s.e[i * N + S] === 1)) { tx = x + 0.2; tz = 22.5; }
+    if (L.ents.some((d, i) => d.k === 'chaser' && s.e[i * N + S] > 0 && s.e[i * N + S] < 4)) { tx = x + 0.2; tz = 22.5; }
     // Finish line: close in on the arch; once the results are up, lift the winners above them.
     if (s.done) { const g = L.ents.find((d) => d.k === 'goal')!; tx = g.x + 0.6; ty = g.y + (this.results ? 0.7 : 2.15); tz = this.results ? 18.4 : 13.2; }
     tz *= Math.max(1, 1.45 / this.aspect);
