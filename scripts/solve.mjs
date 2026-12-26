@@ -6,7 +6,7 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { availableParallelism } from 'node:os';
-import { Sim } from '../src/sim/sim.ts';
+import { BOSSES, Sim } from '../src/sim/sim.ts';
 import { LEVELS } from '../src/sim/levels.ts';
 
 if (isMainThread) {
@@ -29,7 +29,7 @@ if (isMainThread) {
 
 const { l, secs, eyes, ban } = workerData, L = LEVELS[l], sim = new Sim(L); sim.collect = false;
 let seed = 12345 + l; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-const bossIdx = L.ents.findIndex((e) => ['gulpo', 'toaster', 'pin'].includes(e.k));
+const bossIdx = L.ents.findIndex((e) => e.k in BOSSES);
 const start = Date.now(), cells = new Map(), keys = [], seenEyes = [0, 0, 0];
 let win = null, far = 0, farY = 0;
 const cellKey = (s) => {

@@ -1,7 +1,7 @@
 /** The road through all the levels: a clay board with a path, padlocks and the hero as the playing piece. */
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import type { Level } from '../sim/sim.ts';
+import { BOSSES, type Level } from '../sim/sim.ts';
 import { Bits } from './bits.ts';
 import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
 import { cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, type Figure, type Rig } from './models.ts';
@@ -52,7 +52,7 @@ export class MapView {
       const eyes: Eye[] = [], blanks: THREE.Object3D[] = []; [-0.5, 0, 0.5].forEach((x) => { const e = new Eye(0.19); e.position.set(x, 0.2, 1.62 - Math.abs(x) * 0.25); e.rotation.x = -0.5; eyes.push(e); const b = mesh(tint(new THREE.SphereGeometry(0.15, 12, 8), 0x8d8793)); b.position.copy(e.position); blanks.push(b); g.add(e, b); });
       const L = lockMesh.clone(); L.position.set(-0.6, 0.4, 0.1); L.scale.setScalar(1.15); g.add(L);
       this.nodes.push({ p, disc, group: g, lock: L, eyes, blanks, open: 0, color, shake: 0, pop: 0 });
-      const boss = levels[i].ents.find((e) => ['gulpo', 'toaster', 'pin'].includes(e.k)); if (boss) { const f = figure(boss.k); f.root.scale.setScalar(0.85); f.root.position.set(p.x + 1.3, p.y, -4.2); this.scene.add(f.root); this.bosses.push({ f, node: i, flat: 0 }); }
+      const boss = levels[i].ents.find((e) => e.k in BOSSES); if (boss) { const f = figure(boss.k); f.root.scale.setScalar(0.85); f.root.position.set(p.x + 1.3, p.y, -4.2); this.scene.add(f.root); this.bosses.push({ f, node: i, flat: 0 }); }
     });
     this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.scale.setScalar(1.25); g.root.visible = false; this.scene.add(g.root); return g; });
   }

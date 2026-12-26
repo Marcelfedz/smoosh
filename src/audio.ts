@@ -57,6 +57,13 @@ export function sfx(k: string, v = 0) {
     case 'boss': tone(80, 55, 0.9, 0.8, 'sawtooth'); tone(84, 50, 0.9, 0.5, 'square', 0.05); break;
     case 'charge': tone(90, 260, 0.4, 0.4, 'sawtooth'); break;
     case 'leap': tone(120, 480, 0.35, 0.45, 'triangle'); break;
+    case 'gulp': tone(300, 60, 0.4, 0.45, 'sine'); hiss(500, 1, 0.3, 0.35, 0.05, 'lowpass'); break;
+    case 'rattle': for (let i = 0; i < 6; i++) hiss(5200, 5, 0.03, 0.3, i * 0.055); break;
+    case 'screech': tone(1500, 900, 0.28, 0.16, 'sawtooth'); break;
+    case 'dig': hiss(260, 0.7, 1.1, 0.5, 0, 'lowpass'); break;
+    case 'rumble': tone(70, 50, 0.55, 0.6, 'sawtooth'); hiss(180, 0.7, 0.55, 0.6, 0, 'lowpass'); break;
+    case 'burst': tone(110, 380, 0.3, 0.6, 'triangle'); hiss(900, 0.6, 0.4, 0.7, 0, 'lowpass'); break;
+    case 'dizzy': tone(700, 420, 0.5, 0.2, 'triangle'); break;
     case 'plunge': tone(620, 60, 1.5, 0.4, 'triangle'); break;
     case 'chase': hiss(120, 0.7, 1.6, 1, 0, 'lowpass'); tone(60, 40, 1.4, 0.7, 'sawtooth'); break;
     case 'bosshit': tone(300, 60, 0.35, 0.6, 'square'); hiss(900, 1, 0.2, 0.5); break;
@@ -87,6 +94,8 @@ const SONGS: Song[] = [
   { bpm: 112, root: 57, chords: [[0, 3, 7], [5, 8, 12], [7, 10, 14], [0, 3, 7]], hook: ['7..7a.7.', 'c..ca.8.', 'a.7.5.7.', '3...0...', '7..7a.c.', 'f..c8.c.', 'e.c.a.7.', '0.3.7...'], swing: 0.2, lead: 'square', soft: 0.45 },
   { bpm: 96, root: 62, chords: [[0, 7, 11], [9, 12, 16], [5, 9, 16], [7, 14, 17]], hook: ['b...7...', '4.7.9...', 'c...9.7.', '9.......', 'b...e...', 'c.9.7...', '9.7.5...', '7.......'], swing: 0, lead: 'sine', soft: 1.3 },
   { bpm: 144, root: 55, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [7, 11, 14]], hook: ['0.373.0.', '8.c8f.c.', '7.a7f.a.', 'b.7.e.b.', 'c.7.3.7.', 'f.c.8.c.', 'a.7.3.7.', 'e.b.7.b.'], swing: 0, lead: 'square', soft: 0.5 },
+  { bpm: 118, root: 62, chords: [[0, 4, 7], [1, 5, 8], [0, 4, 7], [10, 13, 17]], hook: ['0.145.4.', '7.875.4.', '5.4.1.0.', '1.......', '7.8a8.7.', 'c.a87.5.', '4.5.4.1.', '0.......'], swing: 0, lead: 'square', soft: 0.45 },
+  { bpm: 92, root: 57, chords: [[0, 3, 7], [1, 5, 8], [0, 3, 7], [8, 12, 15]], hook: ['0...3.1.', '0.......', '7...8.7.', '3.......', 'c...8.7.', '5.3.1...', '3.1.0...', '........'], swing: 0.1, lead: 'triangle', soft: 1 },
 ];
 let song = -1, step = 0, next = 0, timer = 0, tense = false;
 /** -1 stops the band. */

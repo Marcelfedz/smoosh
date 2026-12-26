@@ -1,0 +1,29 @@
+#!/usr/bin/env node
+/** Checks the enemies, hazards and later bosses one by one on small made-up levels. */
+import { BOSSES, Sim } from '../src/sim/sim.ts';
+let bad = 0; const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad++; };
+const world = (ents, grounds = [{ x0: 0, x1: 90, ys: [0] }]) => ({ name: 't', world: 0, heroes: [0, 1, 2], start: [3, 0], grounds, boxes: [], ents: [...ents, { k: 'goal', x: 85, y: 0 }], end: 90, par: 1 });
+const run = (s, st, sec, inp = {}, until = () => false) => { for (let i = 0; i < sec * 60 && !until(st); i++) s.step(st, { x: 0, jump: false, down: false, pick: -1, ...(typeof inp === 'function' ? inp(i, st) : inp) }); return st; };
+const put = (st, x, y, hero = 0) => { Object.assign(st.p, { x, y, hero, vx: 0, vy: 0, on: -2 }); }, slot = (st, i, k) => st.e[i * 8 + k];
+
+{ // quicksand
+  const split = [{ x0: 0, x1: 10, ys: [0] }, { x0: 16, x1: 90, ys: [0] }], q = { k: 'quick', x: 10, y: 0, w: 6 }, time = (h) => { const s = new Sim(world([q], split)), st = s.init(); put(st, 13, 0.1, h); run(s, st, 6, {}, (z) => z.falls); return st.falls ? st.t : 99; };
+  const t = [0, 1, 2].map(time); ok(`quicksand swallows everyone, Thud first (${t.map((v) => v.toFixed(1)).join(', ')} s)`, t[2] < t[0] && t[0] < t[1] && t[1] < 4);
+  const s = new Sim(world([q], split)), st = s.init(); put(st, 9, 0.1); run(s, st, 3, (i) => ({ x: 1, jump: i % 30 < 14 }), (z) => z.p.x > 17); ok('jumping gets you across', st.p.x > 17 && !st.falls);
+}
+{ // wind
+  const w = { k: 'wind', x: 5, y: 0, w: 60, h: 9, dx: -9.5 }, go = (h) => { const s = new Sim(world([w])), st = s.init(); put(st, 20, 0.1, h); run(s, st, 2, { x: 1 }); return st.p.x; };
+  ok('a storm pushes Bop and Noodle back', go(0) < 20 && go(1) < 20); ok('Thud walks through it', go(2) > 28);
+}
+{ // enemies
+  const s = new Sim(world([{ k: 'scorpion', x: 12, y: 0, a: 9, b: 15, v: 1.2 }])), st = s.init(); put(st, 9.5, 0.1); run(s, st, 3, {}, () => slot(st, 0, 6) === 1); ok('the scorpion warns before it strikes', slot(st, 0, 6) === 1 && st.p.hp === 3); run(s, st, 1.2); ok('and stings whoever stays', st.p.hp === 2);
+  const s2 = new Sim(world([{ k: 'scorpion', x: 12, y: 0, a: 11.9, b: 12.1, v: 0 }])), t = s2.init(); put(t, 12, 3); run(s2, t, 1, {}, () => !slot(t, 0, 4)); ok('it can be jumped on while strolling', !slot(t, 0, 4) && t.p.hp === 3);
+  const s3 = new Sim(world([{ k: 'tumble', x: 30, y: 0, a: 4, b: 30 }])), u = s3.init(); put(u, 60, 0.1); let lo = 99, hi = 0; run(s3, u, 20, () => { lo = Math.min(lo, slot(u, 0, 0)); hi = Math.max(hi, slot(u, 0, 0)); return {}; }); ok('tumbleweeds cross the whole stretch again and again', lo < 5 && hi > 29);
+  const s4 = new Sim(world([{ k: 'vulture', x: 20, y: 6 }])), v = s4.init(); put(v, 19, 0.1); run(s4, v, 5, {}, () => v.p.hp < 3); ok('the vulture swoops down on you', v.p.hp === 2); const s5 = new Sim(world([{ k: 'vulture', x: 20, y: 6 }])), y = s5.init(); put(y, 40, 0.1); run(s5, y, 5); ok('but not from far away', slot(y, 0, 6) === 0);
+}
+for (const k of Object.keys(BOSSES).filter((q) => !['gulpo', 'toaster', 'pin'].includes(q))) { // a patient fighter: keeps away, jumps on it when dizzy
+  const pool = [...Array.from({ length: 9 }, () => ({ k: 'toast', x: 30, y: 0 })), ...Array.from({ length: 4 }, () => ({ k: 'wave', x: 30, y: 0 }))], s = new Sim(world([{ k, x: 40, y: 0, a: 20, b: 48, id: 0 }, ...pool])), st = s.init(); put(st, 24, 0.1); let dizzy = 0, was = 0;
+  run(s, st, 150, (i) => { const x = slot(st, 0, 0), S = slot(st, 0, 6), p = st.p, B = BOSSES[k]; if (S === 3 && was !== 3) dizzy++; was = S; p.hp = Math.max(p.hp, 3); if (S === 3) return { x: Math.abs(x - p.x) < 0.3 ? 0 : Math.sign(x - p.x), jump: Math.abs(x - p.x) < 4.5 && (p.on !== -2 ? i % 8 < 5 : p.vy > 1 ? true : p.y < slot(st, 0, 1) + B.h ? i % 10 < 5 : false) }; const far = x < 34 ? 45 : 23; return { x: Math.abs(p.x - far) < 0.5 ? 0 : Math.sign(far - p.x), jump: i % 50 < 14 }; }, () => slot(st, 0, 6) === 5);
+  ok(`${k} can be beaten (${st.t.toFixed(0)} s, dizzy ${dizzy} times)`, slot(st, 0, 6) === 5); ok(`${k} opens the gate`, st.gates === 1);
+}
+process.exit(bad ? 1 : 0);
