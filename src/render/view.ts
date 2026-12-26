@@ -86,7 +86,7 @@ export class Stage {
       case 'seesaw': { const w = d.w ?? 6, b = new THREE.Group(); const pl = new THREE.Mesh(slab(-w / 2, -0.4, w, 0.4, -1.3, 1, 0.16, 0xff7a1f, 0.05, i), plain); pl.castShadow = pl.receiveShadow = true; b.add(pl); g.add(b); add(sculpt([{ t: 'c', a: [0, -0.5, 0], b: [0, -7, 0], r: 0.32, r2: 0.6, c: K.box }, { t: 'c', a: [0, -0.35, -1.3], b: [0, -0.35, 1.15], r: 0.26, c: 0xffc531, k: 0.05 }], 0.13)); g.position.set(d.x, d.y, 0); wide = w; up = (e, o) => { b.rotation.z = e[o + X]; }; break; }
       case 'eye': { const y = new Eye(0.36); g.add(y); y.castShadow = true; up = (_e, _o, t, s) => { g.visible = !(s.eyes & (1 << d.id!)); g.position.set(d.x, d.y + Math.sin(t * 2.4) * 0.12, 0); const st = Math.floor(t * 12) / 12; g.rotation.y = Math.sin(st * 1.7) * 0.5; y.look(Math.cos(st * 3), Math.sin(st * 3)); }; break; }
       case 'power': {
-        const m = add(prop(`power${d.n}`), clay({ vertexColors: true, glow: 0.2, rough: 0.35, scale: 0.5 })), b = bubble([0x59b8ff][d.n!]); b.scale.setScalar(0.62); g.add(b); g.position.set(d.x, d.y, 0);
+        const m = add(prop(`power${d.n}`), clay({ vertexColors: true, glow: 0.2, rough: 0.35, scale: 0.5 })), b = bubble([0x59b8ff, 0xff7ab0][d.n!]); b.scale.setScalar(0.62); g.add(b); g.position.set(d.x, d.y, 0);
         up = (e, o, t) => { const k = Math.floor(t * 12) / 12, on = e[o + A] > 0, back = Math.min(1, Math.max(0, e[o + T] - (d.per ?? 20) + 0.6)); g.position.y = d.y + Math.sin(t * 2.6) * 0.1; m.visible = b.visible = on; m.rotation.y = Math.sin(k * 1.8) * 0.7; const q = on ? 1 : back; g.scale.setScalar(Math.max(0.01, q)); }; break;
       }
       case 'check': { add(prop('pole')); const f = add(prop('flag'), clay({ vertexColors: true, color: 0x9a94a8, alive: true })); f.position.set(0, 2.1, 0); g.position.set(d.x, d.y, -0.9); up = (_e, _o, t, s) => { const on = s.p.cp >= i; (f.material as THREE.MeshStandardMaterial).color.set(on ? 0xff4f8b : 0x9a94a8); f.position.y = on ? 2.1 : 0.9; f.rotation.y = on ? Math.sin(Math.floor(t * 12) * 0.7) * 0.3 : 0; f.rotation.z = on ? 0 : -0.7; }; break; }
@@ -155,7 +155,7 @@ export class Stage {
       case 'grab': this.sqv += 7; this.burst(e.x, e.y, 5, [0xff4f8b, 0xffd76b], 2.6, 0.07); break;
       case 'hoist': this.sqv += 6; this.burst(e.x, e.y, 4, dust, 2, 0.07); break;
       case 'fling': this.sqv += 8; this.burst(e.x, e.y + 1.4, 8, [0x59c43b, 0xb9ec7a], 4, 0.09); break;
-      case 'jump': case 'djump': this.sqv += 5; if (e.k === 'djump') this.burst(e.x, e.y, 6, [me, 0xfff0d8], 3, 0.09); else this.burst(e.x, e.y, 3, dust, 2, 0.08); break;
+      case 'jump': case 'djump': this.sqv += 5; if (e.k === 'djump') this.burst(e.x, e.y, s.p.springs > 0 ? 12 : 6, s.p.springs > 0 ? [0xff4f8b, 0xc4d0de] : [me, 0xfff0d8], 3.4, 0.09); else this.burst(e.x, e.y, 3, dust, 2, 0.08); break;
       case 'land': this.sqv -= Math.min(9, e.v * 0.45); if (e.v > 9) this.burst(e.x, e.y + 0.1, 5, dust, 3, 0.09); break;
       case 'pound': this.sqv -= 11; this.shake = 0.45; this.burst(e.x, e.y + 0.1, 20, [...dust, 0x7a4fd0], 8, 0.14); break;
       case 'morph': this.burst(e.x, e.y + 0.6, 14, [me, C[(e.v + 1) % 3], C[(e.v + 2) % 3]], 5, 0.13); this.sq = -0.5; this.sqv = 8; break;
@@ -167,7 +167,7 @@ export class Stage {
       case 'hurt': this.burst(e.x, e.y + 0.5, 12, [me], 6, 0.12); this.shake = 0.35; break;
       case 'respawn': this.burst(e.x, e.y + 0.4, 14, [me, 0xfff0d8], 5, 0.12); this.sq = -0.6; break;
       case 'check': this.burst(e.x, e.y + 2, 18, [0xff4f8b, 0xffd23f, 0x59d0ff], 5, 0.1); break;
-      case 'power': this.burst(e.x, e.y, 22, [[0x59b8ff, 0xfff6e6]][e.v], 6, 0.1); this.sqv += 8; break;
+      case 'power': this.burst(e.x, e.y, 22, [[0x59b8ff, 0xfff6e6], [0xff4f8b, 0xc4d0de]][e.v], 6, 0.1); this.sqv += 8; break;
       case 'shieldpop': this.burst(e.x, e.y + 0.6, 30, [0x59b8ff, 0xbfe4ff, 0xffffff], 9, 0.1); this.shake = 0.3; break;
       case 'pick': this.burst(e.x, e.y + 1.5, 50, C.concat(0xffd23f, 0xff4f8b, 0x59d0ff), 10, 0.14); break;
       case 'goal': this.shake = 0.35; this.burst(e.x, e.y + 1.2, 26, [me, 0xffd23f, 0xfff0d8], 7, 0.12); break;
@@ -228,6 +228,10 @@ export class Stage {
     const wy = s.done ? 0 : p.face * 0.92; this.yaw += (wy - this.yaw) * (1 - Math.exp(-dt * 16));
     this.lean += ((ground ? -p.vx * 0.022 : -p.vx * 0.014) - this.lean) * (1 - Math.exp(-dt * 12));
     this.hanging(s, x, y, dt);
+    // Springs under both feet while they last; they blink before running out.
+    if (!this.coils.length) this.coils = [0, 1].map(() => { const m = mesh(prop('power1')); this.scene.add(m); return m; });
+    const springy = g.root.visible && p.springs > 0 && !s.done && p.swing < 0, press = ground ? 0.2 + Math.abs(Math.sin(this.walk)) * 0.1 * Math.min(1, Math.abs(p.vx) / 3) : 0.42; this.stilts += ((springy ? press : 0) - this.stilts) * (1 - Math.exp(-dt * 22)); g.root.position.y += this.stilts;
+    this.coils.forEach((m, i) => { const f = g.feet[i], c = Math.cos(this.yaw), n = Math.sin(this.yaw); m.visible = springy && (p.springs > 2.5 || Math.floor(p.springs * 6) % 2 === 0); m.scale.set(0.62, Math.max(0.05, this.stilts * 1.15), 0.62); m.position.set(x + f.position.x * c + f.position.z * n, y + this.stilts * 0.5 + Math.max(0, f.position.y), f.position.z * c - f.position.x * n); });
     // The shield swells in, wobbles, and is gone the moment it takes a hit.
     this.guardK = p.shield && p.dead <= 0 && !s.done ? this.guardK + (1 - this.guardK) * (1 - Math.exp(-dt * 9)) : 0; const gd = this.guard, H2 = HEROES[k].h; gd.visible = this.guardK > 0.01; if (!gd.parent) this.scene.add(gd);
     gd.position.set(x, y + H2 * 0.52, 0.05); const gw = (H2 * 0.5 + 0.38) * this.guardK * (1 + Math.sin(this.ghost * 5) * 0.025); gd.scale.set(gw * (k === 2 ? 1.12 : 1), gw * (1 + Math.sin(this.ghost * 5 + 1.6) * 0.025), gw);
@@ -255,7 +259,7 @@ export class Stage {
   }
 
   private ground = (x: number) => this.sim.groundTop(x);
-  private guard = bubble(0x59b8ff); private guardK = 0;
+  private guard = bubble(0x59b8ff); private guardK = 0; private coils: THREE.Mesh[] = []; private stilts = 0;
   results = false; private party = -1; private banner: THREE.Mesh[] = [];
   /** Everything that happens at the arch, on one clock: walk in, split into all the heroes, letters, confetti. */
   private celebrate(s: State, x: number, y: number) {
