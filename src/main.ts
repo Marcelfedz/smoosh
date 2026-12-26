@@ -48,6 +48,7 @@ addEventListener('keydown', (e) => {
   snd.wake(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && mode === 'play') e.preventDefault(); if (e.repeat) return; held.add(e.code);
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
   if (mode === 'map') { if (K.l.includes(e.code)) choose(chosen - 1); if (K.r.includes(e.code)) choose(chosen + 1); if (e.code === 'Escape') front(); }
+  if (mode === 'front' && trying >= 0) { const list = [...ui.querySelectorAll<HTMLElement>('.hats button:not([disabled])')], i = list.indexOf(document.activeElement as HTMLElement); if (i >= 0 && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) list[Math.max(0, Math.min(list.length - 1, i + (e.code === 'ArrowRight' ? 1 : -1)))].click(); if (e.code === 'Escape') (ui.querySelector('#no') ?? ui.querySelector('#back') as HTMLElement | null)?.dispatchEvent(new MouseEvent('click')); }
   if (mode !== 'play') return;
   if (/^Digit[123]$/.test(e.code)) pick = Number(e.code[5]) - 1; if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); cycle(1); } if (e.code === 'KeyQ') cycle(-1);
 });
@@ -79,7 +80,7 @@ function sheet(html: string) { ui.querySelector('.sheet')?.remove(); const d = d
 const muteLabel = () => (save.mute ? 'Sound off' : 'Sound on');
 
 function front() {
-  mode = 'front'; snd.tension(false); snd.play(0); route = null; load(0); stage.front(true); stage.hat(save.hat);
+  mode = 'front'; trying = -1; ui.classList.remove('dressing'); snd.tension(false); snd.play(0); route = null; load(0); stage.front(true); stage.hat(save.hat);
   const begun = Object.keys(save.done).length > 0;
   ui.innerHTML = `<div class="front"><button class="b big" id="go" data-f>Play</button><button class="b" id="hats">Hats</button><button class="b" id="mute">${muteLabel()}</button></div><p class="keys">One lump of clay, three shapes. <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jump, <kbd>S</kbd> slam, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change shape</p>`;
   $('#go').focus({ preventScroll: true }); on('#go', () => (begun || Q.has('unlock') ? fade(() => openMap()) : start(0))); on('#hats', hats); on('#mute', (b) => { save.mute = !save.mute; snd.mute(save.mute); keep(); b.textContent = muteLabel(); });
@@ -109,9 +110,24 @@ function choose(i: number) {
   if (i === chosen) return; const from = chosen; chosen = i; ui.querySelector<HTMLElement>('.card')!.hidden = true; map.walk(from, i);
 }
 $('#c').addEventListener('click', (e) => { if (mode !== 'map' || !map) return; const i = map.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (i < 0) return; if (i === chosen && !map.busy) start(i); else choose(i); });
+// The fitting room: picking a hat only tries it on. It is yours after buying it and saying yes.
+let trying = -1;
 function hats() {
-  sheet(`<div class="panel" style="max-width:620px"><div class="row"><h2>Hats</h2><span class="bead d">${save.beads}</span></div><div class="hats">${HATS.map((h, i) => `<button data-h="${i}" class="${save.hat === i ? 'on' : ''}"><b>${h.name}</b>${save.hat === i ? 'Wearing it' : save.hats.includes(i) ? 'Wear it' : `${h.cost} beads`}</button>`).join('')}</div><button class="b" id="back" data-f>Back</button></div>`);
-  on('.hats button', (b) => { const i = Number(b.dataset.h); if (!save.hats.includes(i)) { if (save.beads < HATS[i].cost) { snd.sfx('nope'); return; } save.beads -= HATS[i].cost; save.hats.push(i); snd.sfx('buy'); } save.hat = i; keep(); stage.hat(i); hats(); }); on('#back', () => ui.querySelector('.sheet')!.remove());
+  if (mode !== 'front') return; trying = save.hat; ui.querySelector('.sheet')?.remove();
+  const d = document.createElement('div'); d.className = 'sheet low'; ui.append(d); ui.classList.add('dressing');
+  const close = () => { trying = -1; d.remove(); ui.classList.remove('dressing'); $('#hats').focus({ preventScroll: true }); };
+  const draw = (asking = false) => {
+    const h = HATS[trying], own = save.hats.includes(trying), short = h.cost - save.beads, worn = trying === save.hat;
+    const say = asking ? `Buy it for ${h.cost} beads? You will have ${save.beads - h.cost} left.` : worn ? 'You are wearing it.' : own ? 'Already yours.' : short > 0 ? `${h.cost} beads. You need ${short} more.` : `${h.cost} beads. Just trying it on.`;
+    const act = asking ? '<button class="b" id="no">No</button><button class="b big" id="yes">Yes, buy it</button>' : `<button class="b" id="back">Back</button>${worn ? '' : own ? '<button class="b big" id="wear">Wear it</button>' : `<button class="b big" id="buy" ${short > 0 ? 'disabled' : ''}>Buy</button>`}`;
+    d.innerHTML = `<div class="panel room"><div class="hats">${HATS.map((q, i) => `<button data-h="${i}" class="${i === trying ? 'on' : ''}" ${asking ? 'disabled' : ''}><b>${q.name}</b>${i === save.hat ? 'Wearing' : save.hats.includes(i) ? 'Yours' : `<span class="bead">${q.cost}</span>`}</button>`).join('')}</div><div class="row"><p><b class="d">${h.name}</b>${say}</p><span class="bead d">${save.beads}</span><div class="acts">${act}</div></div></div>`;
+    on('.hats button', (e) => { trying = Number(e.dataset.h); draw(); ui.querySelector<HTMLElement>('.hats .on')?.focus({ preventScroll: true }); });
+    const click = (id: string, f: () => void) => { if (d.querySelector(id)) on(id, f); };
+    click('#back', close); click('#no', () => { draw(); $('#buy').focus(); }); click('#buy', () => { draw(true); $('#no').focus(); });
+    click('#wear', () => { save.hat = trying; keep(); stage.hat(trying); stage.hooray(); draw(); $('#back').focus(); });
+    click('#yes', () => { if (save.hats.includes(trying) || save.beads < HATS[trying].cost) return; save.beads -= HATS[trying].cost; save.hats.push(trying); save.hat = trying; keep(); stage.hat(trying); stage.hooray(); snd.sfx('buy'); draw(); $('#back').focus(); });
+  };
+  draw(); setTimeout(() => d.classList.add('calm'), 600); ui.querySelector<HTMLElement>('.hats .on')?.focus({ preventScroll: true });
 }
 function load(i: number) { const t0 = performance.now(); sim = new Sim(LEVELS[i]); st = sim.init(LEVELS[i].heroes.reduce((m, h) => m | (1 << h), 0) | (route ? 0 : save.heroes)); if (route && Q.has('eyes')) st.heroes = 7; prev = { x: st.p.x, y: st.p.y }; stage.load(sim, st); stage.hat(save.hat); if (Q.has("bot")) console.log(`build level ${i + 1}: ${Math.round(performance.now() - t0)} ms`); }
 /** Runs f behind a quick blackout. */
@@ -176,7 +192,7 @@ function frame(now: number) {
     if (mode === 'play') { hudFrame(); if (st.done > (inp.jump && st.done > 1.2 && !route ? 1.2 : 3.4)) finish(); }
     stage.frame(st, prev, manual ? 1 : acc / DT, dt);
   } else if (mode === 'map') map!.frame(dt, innerWidth / innerHeight);
-  else if (mode === 'front') { frontT += dt; stage.frontFrame(frontT, dt, mx, my, 9, save.hat); }
+  else if (mode === 'front') { frontT += dt; stage.frontFrame(frontT, dt, mx, my, 9, trying < 0 ? save.hat : trying, trying >= 0); }
   if (mode !== 'pause') draw();
   // Give up resolution before giving up smoothness.
   times.push(dt); if (times.length >= 90) { const m = [...times].sort((a, b) => a - b)[45]; times.length = 0; if (!manual && !document.hidden) { if (m > 1 / 45 && quality > 0.55) { quality *= 0.85; good = 0; resize(); } else if (m < 1 / 57 && quality < 1 && ++good > 8) { quality = Math.min(1, quality / 0.92); good = 0; resize(); } } }
