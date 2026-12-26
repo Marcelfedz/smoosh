@@ -391,6 +391,7 @@ export class Sim {
     if (p.cp >= 0) { p.x = L.ents[p.cp].x; p.y = L.ents[p.cp].y + 0.02; } else [p.x, p.y] = L.start;
     p.vx = p.vy = 0; p.on = -2; p.fly = 0; p.last = -1; p.flung = 0; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
     L.ents.forEach((d, i) => {
+      if (d.k === 'chaser' && p.x > d.b!) { s.e[i * N + S] = 4; return; } // already escaped: it stays gone
       if (d.k === 'power' || d.k === 'chaser' || d.k === 'fork' || d.k === 'faller' || d.k === 'toast' || d.k === 'wave') this.resetEnt(s.e, i, d);
       if (out && (d.k === 'gulpo' || d.k === 'pin' || d.k === 'toaster') && s.e[i * N + S] !== 5) this.resetEnt(s.e, i, d);
       // A foe camping on the checkpoint would be unfair.
@@ -496,18 +497,7 @@ export class Sim {
           if (this.touch(p, e[o + X], e[o + Y], 0.4, 0.75)) this.hurt(s, e[o + X]);
           if (e[o + T] > 2.2 || e[o + Y] < d.y - 1) e[o + A] = 0;
           break;
-        case 'chaser': {
-          if (e[o + S] === 0) { if (p.x > d.a!) { e[o + S] = 1; e[o + X] = Math.max(d.x, p.x - 13); this.emit('chase', d.x, d.y, 0); } }
-          else if (e[o + S] === 1) {
-            const lead = p.x - e[o + X];
-            e[o + X] += ((d.v ?? 5) + clamp((lead - 10) * 0.8, 0, 6)) * DT;
-            e[o + Y] = Math.max(this.groundTop(e[o + X]), e[o + Y] - 9 * DT);
-            e[o + T] += DT;
-            if (lead < 2 && lead > -4) { this.emit('hurt', p.x, p.y, 0); this.kill(s, 0.9); }
-            if (e[o + X] > d.b!) { e[o + S] = 2; this.emit('smash', e[o + X], e[o + Y] + 1, i); }
-          }
-          break;
-        }
+        case 'chaser': this.chaser(s, i, d); break;
       }
     }
   }
@@ -542,6 +532,44 @@ export class Sim {
     const above = p.vy < 0 && p.y > e[o + Y] + h * 0.45;
     if (above && (d.k !== 'urchin' || p.pound === 1)) { const smashing = p.pound === 1; this.squash(s, i); if (!smashing) this.bounceOff(p, p.pj); }
     else this.hurt(s, e[o + X]);
+  }
+
+  /**
+   * The giant pin that hunts the hero. It has weight: drops in, rolls, leaps over gaps and ploughs through cracked clay.
+   * At the last gap it jumps short, hits the far wall and falls for good.
+   * States: 0 waiting, 1 rolling, 2 in the air, 3 falling to its end, 4 gone.
+   */
+  private chaser(s: State, i: number, d: Ent) {
+    const p = s.p, e = s.e, o = i * N, G = 40, st = e[o + S];
+    if (st === 4) return;
+    if (st === 0) {
+      if (p.x < d.a! || p.dead > 0) return;
+      const x = Math.max(2.5, p.x - 10.5); e[o + X] = x; e[o + Y] = this.groundTop(x) + 9; e[o + VX] = 2.5; e[o + VY] = -4; e[o + S] = 2; e[o + T] = 0; this.emit('chase', x, e[o + Y], 0); return;
+    }
+    e[o + T] += DT;
+    if (st === 1) {
+      const x = e[o + X], v = (d.v ?? 5) + clamp((p.x - x - 10) * 0.8, 0, 6);
+      if (this.groundTop(x + 0.7) === -Infinity) { // an edge: gather itself and leap to the next ground
+        let to = Infinity, y = 0; for (const g of this.L.grounds) if (g.x0 > x && g.x0 < to) { to = g.x0; y = g.ys[0]; }
+        const last = to > d.b!, dx = to - x + (last ? -1.9 : 2.2), t = clamp(dx / 10.5, 0.55, 1.05);
+        e[o + VX] = dx / t; e[o + VY] = ((last ? y - 1.4 : y) - e[o + Y]) / t + (G * t) / 2; e[o + S] = 2; e[o + T] = 0; this.emit('leap', x, e[o + Y], 0);
+      } else { e[o + VX] = v; e[o + X] += v * DT; e[o + Y] = this.groundTop(e[o + X]); }
+    } else {
+      e[o + VY] -= G * DT; e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT;
+      const floor = this.groundTop(e[o + X]);
+      if (st === 2) {
+        if (e[o + X] > d.b! && this.groundTop(e[o + X] + 2) > e[o + Y]) { e[o + S] = 3; e[o + VX] = -1.6; e[o + VY] = Math.min(e[o + VY], 1); this.emit('crash', e[o + X] + 1.9, e[o + Y] + 2, 0); this.emit('plunge', e[o + X], e[o + Y], 0); }
+        else if (e[o + VY] < 0 && e[o + Y] <= floor) { e[o + Y] = floor; e[o + S] = 1; e[o + T] = 0; this.emit('slam', e[o + X], floor, 0); }
+      } else if (e[o + T] > 1.6 && e[o + Y] < d.y - 16) { e[o + S] = 4; this.emit('slam', e[o + X], e[o + Y], 0); return; }
+    }
+    // Whatever stands in the way is flattened.
+    for (const j of this.active) {
+      const q = this.L.ents[j], w = j * N; if (!e[w + A]) continue;
+      if (FOES.includes(q.k) && Math.abs(e[w + X] - e[o + X]) < 2 && Math.abs(e[w + Y] - e[o + Y]) < 3) { e[w + A] = 0; e[w + T] = 0; this.emit('squash', e[w + X], e[w + Y], j); }
+      if (q.k === 'crack' && q.x < e[o + X] + 1.9 && q.x + (q.w ?? 1) > e[o + X] - 1 && Math.abs(q.y - e[o + Y]) < 4) this.smash(s, j);
+    }
+    const lead = p.x - e[o + X];
+    if (st !== 3 && lead < 2 && lead > -2 && p.y < e[o + Y] + 3.9 && p.y > e[o + Y] - 1.4 && p.dead <= 0 && !s.done) { this.emit('hurt', p.x, p.y, 0); this.kill(s, 0.9); }
   }
 
   private bossHit(s: State, i: number, next: number) {

@@ -186,7 +186,7 @@ function step() {
   if (!sim.ev.length) return;
   for (const e of sim.ev) {
     if (e.k !== 'goal') snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
-    if (e.k === 'shieldpop') slow = 0.08; if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
+    if (e.k === 'shieldpop') slow = 0.08; if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'plunge') { snd.tension(false); toastMsg('It fell in!'); } if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
     if (e.k === 'respawn' && sim.L.ents.some((d) => d.k === 'chaser')) snd.tension(false);
   }
   stage.events(sim.ev, st); sim.ev.length = 0;
