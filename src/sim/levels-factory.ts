@@ -94,7 +94,7 @@ function foundry(): Level {
   o = b.g(15); b.belt(o.x + 2, o.y, 11, -3.6); b.add('press', o.x + 7, o.y, { h: 4 }); b.shelf(o.x + 9.6, o.y + 4, 2.6); b.eye(o.x + 10.9, o.y + 6.6, 0);
   g = b.water(11); b.wheel(g.x + 5.5, g.y + 0.8, 3.4, 4, 8.5); b.eye(g.x + 5.5, g.y + 7.4, 1);
   o = b.g(14); b.check(o, 2); b.tunnel(o.x + 4, o.y, 6, 4); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 11.2, o.y, true);
-  g = b.water(20); b.add('peg', g.x + 4.4, g.y + 4.3).add('peg', g.x + 10, g.y + 4.6).add('peg', g.x + 15.6, g.y + 4.3); b.eye(g.x + 10, g.y + 8, 2);
+  g = b.water(20); b.add('peg', g.x + 4.4, g.y + 4.3).add('peg', g.x + 10, g.y + 4.6).add('peg', g.x + 15.6, g.y + 4.3); b.eye(g.x + 11.6, g.y + 5.9, 2);
   b.g(18);
   return b.done();
 }
@@ -124,7 +124,7 @@ function gears(): Level {
   o = b.g(14); b.check(o, 2); b.cracked(o.x + 5, o.y, 1.4, 8); b.tunnel(o.x + 8, o.y, 4, 9);
   g = b.gap(10, 5); b.wheel(g.x + 5, g.y + 2.6, 3.4, 5, 9); b.eye(g.x + 5, g.y + 9.2, 1);
   o = b.g(16); b.check(o, 1.4); b.belt(o.x + 3, o.y, 11, -3.8); b.add('press', o.x + 6, o.y, { h: 4 }).add('press', o.x + 11, o.y, { h: 4, ph: 0.45 });
-  g = b.water(9); b.add('seesaw', g.x + 4.5, g.y, { w: 6 }); b.eye(g.x + 4.5, g.y + 6, 2);
+  g = b.water(9); b.add('seesaw', g.x + 4.5, g.y, { w: 6 }); b.eye(g.x + 4.5, g.y + 4.7, 2);
   b.g(18);
   return b.done();
 }
@@ -135,7 +135,7 @@ function overtime(): Level {
   o = b.g(16); b.belt(o.x + 2, o.y, 12, 4.4); b.add('burner', o.x + 6, o.y, { per: 2.4, on: 1 }).add('burner', o.x + 11, o.y, { per: 2.4, on: 1, ph: 0.5 });
   g = b.water(11); b.wheel(g.x + 5.5, g.y + 0.4, 3.2, 3, 7);
   o = b.g(11); b.check(o, 2); b.power(o.x + 4, o.y, 'shield'); b.add('mouse', o.x + 8, o.y, { a: o.x + 5.4, b: o.x + 10.4 });
-  g = b.gap(20, 1); b.add('peg', g.x + 4.4, g.y + 4.4).add('peg', g.x + 10, g.y + 4.8).add('peg', g.x + 15.6, g.y + 5.2); b.add('cutter', g.x + 7.2, g.y + 9.6, { w: 3.4, a: 1, per: 2.6 }).add('cutter', g.x + 12.8, g.y + 10, { w: 3.4, a: 1, per: 2.6, ph: 0.5 }); b.eye(g.x + 10, g.y + 8.6, 0);
+  g = b.gap(20, 1); b.add('peg', g.x + 4.4, g.y + 4.4).add('peg', g.x + 10, g.y + 4.8).add('peg', g.x + 15.6, g.y + 5.2); b.add('cutter', g.x + 7.2, g.y + 9.6, { w: 3.4, a: 1, per: 2.6 }).add('cutter', g.x + 12.8, g.y + 10, { w: 3.4, a: 1, per: 2.6, ph: 0.5 }); b.eye(g.x + 11.6, g.y + 6.1, 0);
   o = b.g(14); b.check(o, 2); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 8.6, o.y, true); b.add('press', o.x + 5, o.y, { h: 4 }); b.add('drone', o.x + 7, o.y + 6, { a: o.x + 4, b: o.x + 11 });
   o = b.g(13); b.box(o.x + 4, o.y + 1.02, 5, 6); b.beads(o.x + 4.8, o.y + 0.5, 4); b.add('mouse', o.x + 11, o.y, { a: o.x + 9.6, b: o.x + 12.4 });
   g = b.gap(8, 5); b.add('steam', g.x + 4, g.y - 6, { w: 3.6, h: 12.5 }); b.col(g.x + 4, g.y + 0.5, 4); b.add('cutter', g.x + 4, g.y + 8.4, { w: 2.6, a: 1, per: 3 });
