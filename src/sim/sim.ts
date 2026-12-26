@@ -14,7 +14,7 @@ export type Kind =
   | 'quick' | 'wind' | 'scorpion' | 'tumble' | 'vulture' | 'worm' | 'sphinx'
   | 'pool' | 'croc' | 'frog' | 'monkey' | 'snapper' | 'piranha' | 'toad' | 'totem'
   | 'ice' | 'snowball' | 'penguin' | 'wisp' | 'yeti' | 'walrus'
-  | 'belt' | 'press' | 'drone' | 'mouse' | 'cuckoo' | 'robot'
+  | 'shutter' | 'belt' | 'press' | 'drone' | 'mouse' | 'cuckoo' | 'robot'
   | 'gulpo' | 'toaster' | 'pin' | 'toast' | 'wave' | 'pellet' | 'chaser';
 export interface Ent {
   k: Kind; x: number; y: number;
@@ -49,7 +49,7 @@ export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array;
 
 // Per-entity mutable slots.
 export const N = 8, X = 0, Y = 1, VX = 2, VY = 3, A = 4, T = 5, S = 6, HP = 7;
-const SOLID: Kind[] = ['mover', 'faller', 'crack', 'lump', 'gate', 'seesaw', 'toaster', 'quick', 'croc'];
+const SOLID: Kind[] = ['mover', 'faller', 'crack', 'lump', 'gate', 'seesaw', 'toaster', 'quick', 'croc', 'shutter'];
 const FOES: Kind[] = ['slug', 'egg', 'buzz', 'urchin', 'moth', 'scorpion', 'tumble', 'vulture', 'frog', 'monkey', 'snapper', 'piranha', 'snowball', 'penguin', 'wisp', 'drone', 'mouse'];
 /** Only Thud's slam, a thrown Noodle or a pellet flattens these. */
 const SPIKY: Kind[] = ['urchin', 'tumble', 'snapper', 'snowball'];
@@ -164,6 +164,7 @@ export class Sim {
       case 'faller': if (e[o + S] === 2) return null; r.x = d.x; r.y = e[o + Y] - 0.45; r.w = d.w ?? 2; r.h = 0.45; r.one = true; return r;
       case 'croc': { const k = Sim.crocUp(d, s.t); if (k <= 0) return null; r.x = d.x; r.y = d.y - 0.5 - (k < 1 ? (1 - k) * 0.25 : 0); r.w = d.w ?? 2.4; r.h = 0.5; r.one = true; return r; }
       case 'crack': case 'lump': if (!e[o + A]) return null; r.x = d.x; r.y = d.y; r.w = d.w ?? 1; r.h = d.h ?? 1; return r;
+      case 'shutter': if (e[o + S] < 0.5) return null; r.x = d.x; r.y = d.y; r.w = d.w ?? 1; r.h = d.h ?? 9; return r;
       case 'gate': if (e[o + S] > 0.7) return null; r.x = d.x; r.y = d.y; r.w = d.w ?? 1; r.h = d.h ?? 4; return r;
       case 'toaster': if (e[o + S] === 5) return null; r.x = d.x - TOASTER[0]; r.y = d.y; r.w = TOASTER[0] * 2; r.h = TOASTER[1]; return r;
     }
@@ -499,6 +500,9 @@ export class Sim {
           }
           break;
         case 'gate': e[o + S] = toward(e[o + S], s.gates & (1 << d.id!) ? 1 : 0, 1.4 * DT); break;
+        case 'shutter': { // comes down behind the hero once the boss is awake; opens if the fight starts over
+          const b = L.ents.findIndex((q) => q.k in BOSSES), st = e[b * N + S], shut = st > 0 && st !== 5 && (e[o + S] > 0 || p.x > d.x + (d.w ?? 1) + 0.7); if (shut && !e[o + S]) this.emit('clang', d.x, d.y, 0); e[o + S] = toward(e[o + S], shut ? 1 : 0, 5 * DT); break;
+        }
         case 'bounce':
           e[o + T] = Math.max(0, e[o + T] - DT);
           if (p.vy <= 0 && p.swing < 0 && Math.abs(p.x - d.x) < (d.w ?? 1.6) / 2 + 0.2 && p.y <= d.y + 0.75 && p.y > d.y - 0.1 && (p.on === -2 || p.y > d.y + 0.3 || p.on === -1)) {
@@ -567,7 +571,7 @@ export class Sim {
           if (!e[o + A]) break;
           e[o + T] += DT; e[o + X] += e[o + VX] * DT; e[o + Y] = this.groundTop(e[o + X]);
           if (this.touch(p, e[o + X], e[o + Y], 0.4, 0.75)) this.hurt(s, e[o + X]);
-          if (e[o + T] > 2.2 || e[o + Y] < d.y - 1) e[o + A] = 0;
+          if (e[o + T] > 3.8 || e[o + Y] < d.y - 1) e[o + A] = 0;
           break;
         case 'chaser': this.chaser(s, i, d); break;
       }
@@ -742,11 +746,11 @@ export class Sim {
         e[o + VY] -= 34 * DT; e[o + X] = clamp(e[o + X] + e[o + VX] * DT, a, b); e[o + Y] += e[o + VY] * DT;
         if (e[o + VY] < 0 && e[o + Y] <= floor) { if (now === 'l') this.slam(s, o, floor, 1); else { e[o + Y] = floor; go(1); this.emit('slam', e[o + X], floor, 0); } }
         break;
-      case 7: e[o + X] = clamp(toward(e[o + X], p.x, (7 + rush * 3) * DT), a, b); e[o + Y] = floor; if (e[o + T] > 1.5 - rush * 0.3) { go(8); this.emit('rumble', e[o + X], floor, 0); } break;
+      case 7: e[o + X] = clamp(toward(e[o + X], p.x, (7 + rush * 3) * DT), a, b); e[o + Y] = floor; if ((e[o + T] > 0.9 && Math.abs(e[o + X] - clamp(p.x, a, b)) < 0.3) || e[o + T] > 3.4) { go(8); this.emit('rumble', e[o + X], floor, 0); } break;
       case 8: if (e[o + T] > 0.6) { go(6); e[o + Y] = floor - 1; e[o + VY] = 19; e[o + VX] = (e[o + X] < (a + b) / 2 ? 1 : -1) * 4.2; this.emit('burst', e[o + X], floor, 0); } break;
-      case 9: { const n = 4 + Math.round(rush * 4); if (e[o + VX] < n && e[o + T] > 0.36) { e[o + T] = 0; this.lob(s, e[o + X], e[o + Y] + h, clamp(p.x + [0, 3, -3, 1.5, -1.5][e[o + VX] % 5], a, b), 1.35); e[o + VX]++; } else if (e[o + VX] >= n && e[o + T] > 1.1) go(1); break; }
+      case 9: { const n = 4 + Math.round(rush * 4); if (e[o + VX] < n && e[o + T] > 0.36) { e[o + T] = 0; this.lob(s, e[o + X], e[o + Y] + h, clamp(p.x + [0, 3, -3, 1.5, -1.5][e[o + VX] % 5], d.a! + 0.4, d.b! - 0.4), 1.35); e[o + VX]++; } else if (e[o + VX] >= n && e[o + T] > 1.1) go(1); break; }
       case 10: { const n = 2 + Math.round(rush * 2); if (e[o + VY] < n && e[o + T] > 0.62) { e[o + T] = 0; e[o + VY]++; const j = this.L.ents.findIndex((q, k2) => q.k === 'wave' && !e[k2 * N + A]); if (j >= 0) { const w = j * N; e[w + A] = 1; e[w + T] = 0; e[w + X] = e[o + X] + e[o + VX] * (hw + 0.4); e[w + Y] = floor; e[w + VX] = e[o + VX] * 9.5; this.emit('spit', e[w + X], floor + 0.6, 0); } } else if (e[o + VY] >= n && e[o + T] > 1.3) { e[o + VY] = 0; go(1); } break; }
-      case 11: { const n = 4 + Math.round(rush * 4); if (e[o + VX] < n && e[o + T] > 0.42) { e[o + T] = 0; const x = clamp(p.x + [0, 2.6, -2.6, 0, 4][e[o + VX] % 5], a - hw + 0.6, b + hw - 0.6); this.lob(s, x, floor + 12, x, 1); e[o + VX]++; } else if (e[o + VX] >= n && e[o + T] > 1.2) go(1); break; }
+      case 11: { const n = 4 + Math.round(rush * 4); if (e[o + VX] < n && e[o + T] > 0.42) { e[o + T] = 0; const x = clamp(p.x + [0, 2.6, -2.6, 0, 4][e[o + VX] % 5], d.a! + 0.4, d.b! - 0.4); this.lob(s, x, floor + 12, x, 1); e[o + VX]++; } else if (e[o + VX] >= n && e[o + T] > 1.2) go(1); break; }
       case 3: if (e[o + T] > 3.2) go(1); break; // long enough for Thud to cross half the arena
       case 4: e[o + A] = 1; if (e[o + T] > 0.9) go(1); break;
       case 5: return;
@@ -787,7 +791,7 @@ export class Sim {
         e[o + T] = 0;
         let slot = -1; this.L.ents.forEach((q, j) => { if (q.k === 'toast' && !e[j * N + A] && slot < 0) slot = j; });
         if (slot >= 0) {
-          const q = slot * N, spread = [0, 3.2, -3.2, 1.6, -1.6][e[o + VX] % 5], flight = 1.55, tx = clamp(p.x + spread, d.a! + 0.6, d.b! - 0.6);
+          const q = slot * N, spread = [0, 3.2, -3.2, 1.6, -1.6][e[o + VX] % 5], flight = 1.55, tx = clamp(p.x + spread, d.a! + 0.4, d.b! - 0.4);
           e[q + A] = 1; e[q + T] = 0; e[q + X] = d.x; e[q + Y] = d.y + TOASTER[1]; e[q + VY] = (26 * flight * flight / 2 - TOASTER[1]) / flight; e[q + VX] = (tx - d.x) / flight;
           this.emit('toast', d.x, d.y + TOASTER[1], 0);
         }
@@ -815,7 +819,7 @@ export class Sim {
 
   /** The Rolling Pin: rolls, leaps, and ends up dizzy. */
   private pin(s: State, i: number, d: Ent) {
-    const p = s.p, e = s.e, o = i * N, a = d.a! + 2, b = d.b! - 2, hp = e[o + HP], floor = this.groundTop(clamp(e[o + X], a, b));
+    const p = s.p, e = s.e, o = i * N, a = d.a! + 1.3, b = d.b! - 1.3, hp = e[o + HP], floor = this.groundTop(clamp(e[o + X], a, b));
     e[o + T] += DT;
     const leap = hp === 4 || hp <= 2;
     switch (e[o + S]) {

@@ -77,7 +77,7 @@ export class B {
   arena(boss: Kind, w = 28, shots = 0, waves = 0) {
     const o = this.g(w); this.check(o, 0.6).hint(o.x + 2, o.y, boss).add(boss, o.e - 4.3, o.y, { a: o.x + 3, b: o.e - 0.4, id: 0 }).shelf(o.x + 6.5, o.y + 3, 3).shelf(o.e - 9.5, o.y + 3, 3).power(o.x + 4.6, o.y, 'shield', 25);
     for (let i = 0; i < shots; i++) this.add('toast', o.x + w / 2, o.y); for (let i = 0; i < waves; i++) this.add('wave', o.x + w / 2, o.y);
-    this.add('gate', o.e, o.y, { w: 1.2, h: 10, id: 0 }); return o;
+    this.add('shutter', o.x + 1.9, o.y, { w: 1, h: 10 }); this.add('gate', o.e, o.y, { w: 1.2, h: 10, id: 0 }); return o;
   }
   /** A big wheel over a gap, with seats that go round. */
   wheel(x: number, y: number, r: number, seats = 4, per = 9, w = 2.2) { for (let i = 0; i < seats; i++) this.add('mover', x, y, { a: r, w, per, ph: i / seats, id: i }); return this; }

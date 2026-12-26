@@ -73,6 +73,7 @@ export class Stage {
         const h = d.h ?? 4, w = d.w ?? 1; for (let y = 0; y < h; y += 1.25) add(slab(0, y, w, Math.min(1.22, h - y), -2, 0.9, 0.16, Math.round(y / 1.25) % 2 ? 0xfff0d8 : 0xe5342b, 0.06, i + y));
         up = (e, o) => { const k = e[o + S]; g.position.set(d.x, d.y - k * k * (h + 0.6), -0.1); g.visible = k < 1; }; break;
       }
+      case 'shutter': { const h = d.h ?? 9, w = d.w ?? 1; for (let y = 0; y < h; y += 1.25) add(slab(0, y, w, Math.min(1.22, h - y), -2, 0.9, 0.16, Math.round(y / 1.25) % 2 ? 0xfff0d8 : 0x2f3f66, 0.06, i + y)); up = (e, o) => { const k = e[o + S]; g.position.set(d.x, d.y + (1 - k) * (h + 6), -0.1); g.visible = k > 0; }; break; }
       case 'button': { add(prop('buttonBase')); const b = add(prop('button'), clay({ vertexColors: true, color: d.heavy ? 0x7a4fd0 : 0xe5342b })); g.position.set(d.x, d.y, 0); up = (_e, _o, _t, s) => { b.scale.y = s.gates & (1 << d.id!) ? 0.35 : d.heavy ? 1.5 : 1; }; break; }
       case 'bounce': { const m = add(prop('mushroom')); g.position.set(d.x, d.y, 0); up = (e, o) => { const k = e[o + T] / 0.35, q = Math.sin(k * 14) * k * 0.35; m.scale.set(1 + q * 0.5, 1 - q, 1 + q * 0.5); }; break; }
       case 'spikes': { const w = d.w ?? 1; for (let q = 0; q < Math.round(w / 0.5); q++) for (const z of [-0.6, 0.15]) { const m = add(prop('spike')); m.position.set(0.25 + q * 0.5, 0, z); m.rotation.z = Math.sin(q * 9 + z) * 0.12; } g.position.set(d.x, d.y, 0); break; }

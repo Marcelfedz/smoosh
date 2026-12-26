@@ -84,6 +84,7 @@ function gulpo(): Level {
   o = b.g(7); b.beads(o.x + 1.5, o.y + 1, 4);
   // Arena
   o = b.g(26); b.check(o, 0.5); b.up(0); b.hint(o.x + 1, o.y, 'gulpo'); b.power(o.x + 13, o.y, 'shield', 25);
+  b.add('shutter', o.x + 0.95, o.y, { w: 1, h: 10 });
   b.add('gulpo', o.x + 19, o.y, { a: o.x + 2, b: o.x + 25, id: 0 }); b.shelf(o.x + 6, o.y + 3, 3.4); b.shelf(o.x + 16.5, o.y + 3, 3.4); b.beads(o.x + 6.6, o.y + 3.7, 3); b.beads(o.x + 17.1, o.y + 3.7, 3);
   b.add('gate', o.e, o.y, { w: 1.2, h: 9, id: 0 });
   b.g(18, 0, 0.5, 0);
@@ -151,6 +152,7 @@ function toaster(): Level {
   g = b.gap(14, 0); b.add('peg', g.x + 4, g.y + 4.4).add('cutter', g.x + 7, g.y + 8, { w: 4, a: 0.9, per: 2.8 }).add('peg', g.x + 10, g.y + 4.4); b.eye(g.x + 7, g.y - 1.2, 2); b.shelf(g.x + 6, g.y - 2, 2);
   o = b.g(8); b.beads(o.x + 2, o.y + 1, 5);
   o = b.g(27); b.check(o, 0.5); b.hint(o.x + 2, o.y, 'toaster'); b.power(o.x + 5, o.y, 'shield', 25);
+  b.add('shutter', o.x + 1.9, o.y, { w: 1, h: 10 });
   b.add('toaster', o.x + 14.5, o.y, { a: o.x + 3, b: o.x + 26, id: 0 }); for (let i = 0; i < 7; i++) b.add('toast', o.x + 14.5, o.y + 2.7);
   b.shelf(o.x + 6.4, o.y + 2.2, 2.6); b.shelf(o.x + 20, o.y + 2.2, 2.6);
   b.add('gate', o.e, o.y, { w: 1.2, h: 10, id: 0 });
@@ -229,6 +231,7 @@ function finale(): Level {
   o = b.g(8); b.beads(o.x + 2, o.y + 1, 4); b.eye(o.x + 4, o.y + 4.6, 2);
   g = b.gap(9, -3); b.arc('double', g.x, g.y, 6, 9, -3);
   o = b.g(30); b.check(o, 0.8); b.hint(o.x + 2, o.y, 'pin'); b.power(o.x + 5.5, o.y, 'shield', 25);
+  b.add('shutter', o.x + 1.9, o.y, { w: 1, h: 10 });
   b.add('pin', o.x + 23, o.y, { a: o.x + 3, b: o.x + 29.5, id: 0 }); for (let i = 0; i < 4; i++) b.add('wave', o.x + 15, o.y);
   b.shelf(o.x + 7, o.y + 3, 3); b.shelf(o.x + 21, o.y + 3, 3);
   b.add('gate', o.e, o.y, { w: 1.2, h: 10, id: 0 });
