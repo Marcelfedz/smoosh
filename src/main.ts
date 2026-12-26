@@ -30,6 +30,8 @@ const HINTS: Record<string, string> = {
   ice: 'Ice! The light ones slide. Thud does not', snowball: 'Snowballs grow as they roll. Jump early, or let Thud slam them', penguin: 'A penguin that flops down is about to slide. Jump over it', wisp: 'Wisps only bite while they glow',
   avalanche: 'Avalanche! Run and do not stop',
   yeti: 'Jump the snowballs. When it is dizzy, jump on its head', walrus: 'Icicles fall where you stand: keep moving. Get on its back when it is dizzy',
+  belt: 'Belts carry you along. Walk against them or let them help', press: 'When the press trembles, it is about to drop. Wait, then run', wheel: 'Hop on a seat and let the wheel lift you', drone: 'Drones drop bolts from above. Keep moving, or jump on them', mouse: 'Wind-up mice dash back and forth. Jump when they run',
+  cuckoo: 'Dodge the bird and the hops. When it is dizzy, jump on the roof', robot: 'The big one! It knows every trick. Wait until it is dizzy, then jump on its head',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
@@ -111,7 +113,7 @@ const progress = (m: number) => { const c = count(m), all = size(m); return `<sp
 function openMap(o: { at?: number; to?: number; unlock?: boolean; arrive?: boolean } = {}) {
   const ready = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), at = o.at ?? (ready < 0 ? LEVELS.length - 1 : ready), over = o.to !== undefined && Math.floor(o.to / PER) !== Math.floor(at / PER);
   page = Math.floor(at / PER); const first = page * PER; boards.forEach((b, i) => { if (b && i !== page) { b.dispose(); delete boards[i]; } }); // one board at a time is plenty
-  map = boards[page] ??= new MapView(LEVELS.slice(first, first + PER), first, stage.scene.environment); mode = 'map'; route = null; stage.hideMenu(); snd.tension(false); snd.play([0, 4, 6][page]); chosen = at;
+  map = boards[page] ??= new MapView(LEVELS.slice(first, first + PER), first, stage.scene.environment); mode = 'map'; route = null; stage.hideMenu(); snd.tension(false); snd.play([0, 4, 6, 8, 10][page] ?? 0); chosen = at;
   map.set({ open: (i) => open(first + i), done: (i) => !!save.done[first + i], eyes: (i) => save.done[first + i]?.eyes ?? 0, at: at - first, hero: st?.p.hero ?? 0, hat: save.hat, closed: o.arrive ? 0 : o.unlock && !over ? o.to! - first : undefined });
   ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="maps"><button id="atlas" ${o.arrive || o.to !== undefined ? 'disabled' : ''}><b>${MAPS[page]}</b>${progress(page)}<em>All maps</em></button></div><div class="card" hidden></div>`;
   on('#home', () => fade(front)); on('#atlas', () => { if (!map!.busy) fade(() => openAtlas()); });

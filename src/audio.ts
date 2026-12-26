@@ -57,6 +57,8 @@ export function sfx(k: string, v = 0) {
     case 'boss': tone(80, 55, 0.9, 0.8, 'sawtooth'); tone(84, 50, 0.9, 0.5, 'square', 0.05); break;
     case 'charge': tone(90, 260, 0.4, 0.4, 'sawtooth'); break;
     case 'leap': tone(120, 480, 0.35, 0.45, 'triangle'); break;
+    case 'clang': tone(220, 90, 0.3, 0.4, 'square'); tone(1300, 1100, 0.22, 0.1, 'triangle'); hiss(600, 0.7, 0.15, 0.4, 0, 'lowpass'); break;
+    case 'beep': tone(1100, 1100, 0.07, 0.18, 'square'); tone(1100, 1100, 0.07, 0.18, 'square', 0.13); break;
     case 'squeak': tone(900, 1500, 0.12, 0.2, 'triangle'); break;
     case 'poof': hiss(1200, 0.7, 0.25, 0.4, 0, 'lowpass', fx, 300); break;
     case 'roar': tone(150, 70, 0.7, 0.55, 'sawtooth'); hiss(400, 0.8, 0.6, 0.35, 0, 'lowpass'); break;
@@ -106,6 +108,8 @@ const SONGS: Song[] = [
   { bpm: 100, root: 55, chords: [[0, 3, 10], [5, 8, 12], [3, 7, 10], [7, 10, 14]], hook: ['0..3..7.', 'a...7...', '8..7..5.', '3.......', '7..a..c.', 'f...c...', 'a..7..5.', '7.......'], swing: 0, lead: 'triangle', soft: 1.1 },
   { bpm: 116, root: 65, chords: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], hook: ['c.7.4.7.', 'b.7.2...', 'c.9.4.9.', '9.5.0...', 'c.e.c.7.', 'b.7.b.e.', 'g.e.c.9.', 'c.......'], swing: 0.16, lead: 'triangle', soft: 1 },
   { bpm: 88, root: 58, chords: [[0, 3, 7], [8, 12, 15], [3, 7, 10], [10, 14, 17]], hook: ['7...c...', 'f...c...', 'a..7..3.', '2.......', '7...a.c.', 'f..c..8.', 'a...7...', '5.......'], swing: 0, lead: 'sine', soft: 1.45 },
+  { bpm: 132, root: 60, chords: [[0, 4, 7], [5, 9, 12], [2, 7, 11], [0, 4, 7]], hook: ['0.0.7.4.', '5.5.c.9.', 'b.7.b.e.', 'c...7...', '0.4.7.4.', '5.9.c.9.', '7.b.2.b.', '0...0...'], swing: 0, lead: 'square', soft: 0.42 },
+  { bpm: 124, root: 52, chords: [[0, 3, 7], [0, 3, 8], [5, 8, 12], [7, 10, 14]], hook: ['0.0.3.0.', '7.8.7...', 'c.a.8.7.', '7.a.5...', '0.0.3.0.', 'c.f.c...', '8.7.5.3.', '7...7...'], swing: 0, lead: 'sawtooth', soft: 0.4 },
 ];
 let song = -1, step = 0, next = 0, timer = 0, tense = false;
 /** -1 stops the band. */
