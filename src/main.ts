@@ -32,6 +32,7 @@ const HINTS: Record<string, string> = {
   yeti: 'Jump the snowballs. When it is dizzy, jump on its head', walrus: 'Icicles fall where you stand: keep moving. Get on its back when it is dizzy',
   belt: 'Belts carry you along. Walk against them or let them help', press: 'When the press trembles, it is about to drop. Wait, then run', wheel: 'Hop on a seat and let the wheel lift you', drone: 'Drones drop bolts from above. Keep moving, or jump on them', mouse: 'Wind-up mice dash back and forth. Jump when they run',
   cuckoo: 'Dodge the bird and the hops. When it is dizzy, jump on the roof', robot: 'The big one! It knows every trick. Wait until it is dizzy, then jump on its head',
+  keys: 'Locked. The key is somewhere else: look around, also behind you', climb: 'The way out is up there', left: 'This time the way is to the left', tide: 'It is rising! Keep climbing', down: 'The way out is down there. Look before you drop',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
@@ -235,7 +236,7 @@ function step() {
   if (!sim.ev.length) return;
   for (const e of sim.ev) {
     if (e.k !== 'goal') snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'fling') slow = Math.max(slow, 0.03); if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
-    if (e.k === 'shieldpop') slow = 0.08; if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'plunge') { snd.tension(false); toastMsg('It fell in!'); } if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
+    if (e.k === 'shieldpop') slow = 0.08; if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'key') toastMsg('A key! Find its door'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'plunge') { snd.tension(false); toastMsg('It fell in!'); } if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
     if (e.k === 'respawn' && sim.L.ents.some((d) => d.k === 'chaser')) snd.tension(false);
   }
   stage.events(sim.ev, st); sim.ev.length = 0;

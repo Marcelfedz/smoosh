@@ -14,7 +14,7 @@ export type Kind =
   | 'quick' | 'wind' | 'scorpion' | 'tumble' | 'vulture' | 'worm' | 'sphinx'
   | 'pool' | 'croc' | 'frog' | 'monkey' | 'snapper' | 'piranha' | 'toad' | 'totem'
   | 'ice' | 'snowball' | 'penguin' | 'wisp' | 'yeti' | 'walrus'
-  | 'shutter' | 'belt' | 'press' | 'drone' | 'mouse' | 'cuckoo' | 'robot'
+  | 'key' | 'tide' | 'shutter' | 'belt' | 'press' | 'drone' | 'mouse' | 'cuckoo' | 'robot'
   | 'gulpo' | 'toaster' | 'pin' | 'toast' | 'wave' | 'pellet' | 'chaser';
 export interface Ent {
   k: Kind; x: number; y: number;
@@ -24,6 +24,10 @@ export interface Ent {
 export interface Level {
   name: string; world: number; heroes: number[]; start: [number, number];
   grounds: Ground[]; boxes: Box[]; ents: Ent[]; end: number; par: number;
+  /** free: the way may go up, down or back, so flags count in the order they were written and the arch must be reached, not passed. */
+  free?: boolean;
+  /** Falling this far below the last flag brings you back to it. */
+  drop?: number;
 }
 
 /** What an entity of kind 'power' gives, by its n. */
@@ -108,7 +112,7 @@ export class Sim {
     const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
     return {
       t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
-      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, sink: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, grip: 0, sling: 0, again: 0, ball: 0, shield: 0, springs: 0, pepper: 0, shot: 0 },
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: L.start[0] > L.end / 2 ? -1 : 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, sink: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, grip: 0, sling: 0, again: 0, ball: 0, shield: 0, springs: 0, pepper: 0, shot: 0 },
     };
   }
   clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
@@ -154,6 +158,12 @@ export class Sim {
     let m = -Infinity;
     for (const g of this.L.grounds) if (x >= g.x0 && x <= g.x1) { const y = gy(g, x); if (y > m && y <= yMax) m = y; }
     return m;
+  }
+
+  /** The floor under a point: only the ground in ordinary levels, any block or shelf as well where there are storeys. */
+  under(x: number, y: number): number {
+    if (!this.L.free) return this.groundTop(x);
+    let m = this.groundTop(x, y + 0.7); for (const b of this.L.boxes) if (x >= b.x && x <= b.x + b.w && b.y + b.h > m && b.y + b.h <= y + 0.7) m = b.y + b.h; return m;
   }
 
   private rect(s: State, i: number): Rect | null {
@@ -251,6 +261,7 @@ export class Sim {
     }
 
     this.entities(s);
+    if (L.drop && p.dead <= 0 && p.cp >= 0 && p.y < L.ents[p.cp].y - L.drop) { this.emit('fall', p.x, p.y, 0); this.kill(s, 0.7); }
     if (p.dead <= 0 && p.y < this.killLine[clamp(Math.round(p.x), 0, this.killLine.length - 1)]) { this.emit('fall', p.x, p.y, 0); this.kill(s, 0.7); }
     this.edges(p, inp);
   }
@@ -320,6 +331,7 @@ export class Sim {
       const edge = dir > 0 ? g.x0 : g.x1, dx = (edge - d.x) * dir, y = gy(g, edge + dir * 1.3);
       if (dx > 0.5 && dx + 1.3 < bd && y < feet + 3 && y > feet - 9) { bd = dx + 1.3; tx = bd; up = y - feet; vy = Math.max(13, Math.sqrt(84 * (Math.max(0, up) + 0.9))); }
     }
+    if (this.L.free) for (const b of this.L.boxes) { const top = b.y + b.h, near = dir > 0 ? b.x : b.x + b.w, dx = Math.max((near - d.x) * dir + Math.min(1.3, b.w / 2), 1.6); if ((dir > 0 ? b.x + b.w > d.x + 1.6 : b.x < d.x - 1.6) && dx < bd && top < feet + 2.6 && top > feet - 9 && b.w >= 1.7) { bd = dx; tx = dx; up = top - feet; vy = Math.max(13, Math.sqrt(84 * (Math.max(0, up) + 0.9))); } }
     if (!tx) return [dir * 8.5, 13.5, 0.95];
     const time = () => vy / 42 + Math.sqrt(Math.max(0, (vy * vy) / 84 - up) / 26);
     while (tx / time() > 11 && vy < 19) vy += 0.5; // far away: throw higher rather than harder
@@ -459,6 +471,7 @@ export class Sim {
       // A foe camping on the checkpoint would be unfair.
       if (FOES.includes(d.k) && s.e[i * N + A] && Math.abs(s.e[i * N + X] - p.x) < 3) this.resetEnt(s.e, i, d);
     });
+    L.ents.forEach((d, i) => { if (d.k === 'tide') { s.e[i * N + Y] = Math.max(d.y, p.y - 6.5); s.e[i * N + S] = p.y > d.a! ? 1 : 0; } }); // the flood waits a moment for whoever comes back
     this.emit('respawn', p.x, p.y, out ? 1 : 0);
   }
 
@@ -520,11 +533,16 @@ export class Sim {
           if (!e[o + A]) { e[o + T] += DT; if (e[o + T] > (d.per ?? 20) && Math.abs(p.x - d.x) > 2.5) e[o + A] = 1; }
           else if (this.touch(p, d.x, d.y - 0.5, 0.5, 1)) { e[o + A] = 0; e[o + T] = 0; if (d.n === 0) p.shield = 1; else if (d.n === 1) { p.springs = SPRINGS; p.dj = 2; } else p.pepper = PEPPER; this.emit('power', d.x, d.y, d.n!); }
           break;
-        case 'check': if (p.cp !== i && p.x > d.x - 0.6 && Math.abs(p.x - d.x) < 1.2 && Math.abs(p.y - d.y) < 3 && (p.cp < 0 || L.ents[p.cp].x < d.x)) { p.cp = i; p.hp = Math.max(p.hp, Math.min(3, p.hp + 1)); this.emit('check', d.x, d.y, 0); } break;
+        case 'key': if (!(s.gates & (1 << d.id!)) && this.touch(p, d.x, d.y - 0.5, 0.55, 1)) { s.gates |= 1 << d.id!; this.emit('key', d.x, d.y, d.id!); } break;
+        case 'tide': { // rises once the climb has begun, a little faster if left far behind
+          if (e[o + S] === 0) { if (p.y > d.a!) { e[o + S] = 1; this.emit('rumble', p.x, e[o + Y], 0); } break; }
+          if (e[o + Y] < d.dy!) e[o + Y] += ((d.v ?? 1.3) + Math.max(0, p.y - e[o + Y] - 9) * 0.45) * DT; if (p.dead <= 0 && p.y < e[o + Y] - 0.15) { this.emit('gulp', p.x, e[o + Y], 0); this.kill(s, 0.8); } break;
+        }
+        case 'check': if (p.cp !== i && (L.free || p.x > d.x - 0.6) && Math.abs(p.x - d.x) < 1.2 && Math.abs(p.y - d.y) < (L.free ? 1.6 : 3) && (p.cp < 0 || (L.free ? p.cp < i : L.ents[p.cp].x < d.x))) { p.cp = i; p.hp = Math.max(p.hp, Math.min(3, p.hp + 1)); this.emit('check', d.x, d.y, 0); } break;
         case 'pick':
           if (e[o + A] && Math.abs(p.x - d.x) < 0.9 && Math.abs(p.y - d.y) < 1.6) { e[o + A] = 0; const h = d.n!; const fresh = !(s.heroes & (1 << h)); s.heroes |= 1 << h; this.emit('pick', d.x, d.y, fresh ? h : h + 10); if (p.hero !== h) this.morph(s, h); }
           break;
-        case 'goal': if (p.x > d.x - 0.4 && p.y > d.y - 2) { s.done = DT; this.emit('goal', d.x, d.y, 0); } break;
+        case 'goal': if (L.free ? Math.abs(p.x - d.x - 0.6) < 1.3 && p.y > d.y - 0.5 && p.y < d.y + 2.4 : p.x > d.x - 0.4 && p.y > d.y - 2) { s.done = DT; this.emit('goal', d.x, d.y, 0); } break;
         case 'slug': case 'egg': case 'buzz': case 'urchin': case 'moth': case 'scorpion': case 'tumble': case 'vulture': case 'frog': case 'monkey': case 'snapper': case 'piranha': case 'snowball': case 'penguin': case 'wisp': case 'drone': case 'mouse': if (!far || d.k === 'tumble') this.foe(s, i, d); else if (!e[o + A]) e[o + T] += DT; break;
         case 'fork': {
           const st = e[o + S];
@@ -532,7 +550,7 @@ export class Sim {
           else if (st === 1) { e[o + T] += DT; if (e[o + T] > 0.42) { e[o + S] = 2; e[o + VY] = 0; } }
           else if (st === 2) {
             e[o + VY] -= 55 * DT; e[o + Y] += e[o + VY] * DT;
-            const f = this.groundTop(d.x);
+            const f = this.under(d.x, e[o + Y] + 0.8);
             if (this.touch(p, d.x, e[o + Y], 0.3, 1.8)) this.hurt(s, d.x);
             if (e[o + Y] <= f || e[o + Y] < d.y - 25) { e[o + Y] = Math.max(f, d.y - 25); e[o + S] = 3; e[o + T] = 0; this.emit('stab', d.x, e[o + Y], 0); }
           } else { e[o + T] += DT; if (e[o + T] > 1.6) e[o + Y] = Math.min(d.y, e[o + Y] + 6 * DT); if (e[o + Y] >= d.y) { e[o + S] = 0; } }
@@ -551,7 +569,7 @@ export class Sim {
           if (!e[o + A]) break;
           e[o + T] += DT; e[o + VY] -= 26 * DT; e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT;
           if (this.touch(p, e[o + X], e[o + Y], 0.5, 0.6)) this.hurt(s, e[o + X]);
-          if (e[o + Y] <= this.groundTop(e[o + X])) { e[o + A] = 0; this.emit('crumb', e[o + X], e[o + Y], 0); }
+          if (e[o + Y] <= this.under(e[o + X], e[o + Y] + 0.3)) { e[o + A] = 0; this.emit('crumb', e[o + X], e[o + Y], 0); }
           break;
         case 'pellet': { // flies nearly straight; flattens the first foe it meets or splats on whatever is solid
           if (!e[o + A]) break;
@@ -586,9 +604,9 @@ export class Sim {
     if (d.k === 'slug' || d.k === 'urchin') {
       e[o + X] += e[o + VX] * DT;
       if (e[o + X] < a) e[o + VX] = Math.abs(e[o + VX]); if (e[o + X] > b) e[o + VX] = -Math.abs(e[o + VX]);
-      if (!d.h) { const g = this.groundTop(e[o + X]); if (g > -Infinity) e[o + Y] = g; }
+      if (!d.h) { const g = this.under(e[o + X], e[o + Y]); if (g > -Infinity) e[o + Y] = g; }
     } else if (d.k === 'egg') { // sits, then hops
-      const g = this.groundTop(e[o + X]);
+      const g = this.under(e[o + X], e[o + Y]);
       if (e[o + S] === 0) { e[o + Y] = g; if (e[o + T] > 0.85) { e[o + S] = 1; e[o + VY] = 12; e[o + T] = 0; } }
       else {
         e[o + X] += e[o + VX] * 2.6 * DT; e[o + VY] -= 34 * DT; e[o + Y] += e[o + VY] * DT;
@@ -599,44 +617,44 @@ export class Sim {
       const w = 2 * Math.PI * (s.t / (d.per ?? 3.6) + (d.ph ?? 0));
       const nx = d.x + Math.sin(w) * (d.dx ?? 2.5); e[o + VX] = nx - e[o + X]; e[o + X] = nx; e[o + Y] = d.y + Math.sin(w * 2) * (d.dy ?? 0.5);
     } else if (d.k === 'scorpion') { // strolls, raises the tail, lunges, catches its breath
-      const st = e[o + S], g = this.groundTop(e[o + X]); e[o + Y] = g;
+      const st = e[o + S], g = this.under(e[o + X], e[o + Y]); e[o + Y] = g;
       if (st === 0) {
         e[o + X] += e[o + VX] * DT; if (e[o + X] < a) e[o + VX] = Math.abs(e[o + VX]); if (e[o + X] > b) e[o + VX] = -Math.abs(e[o + VX]);
         if (e[o + T] > 0.7 && Math.abs(p.x - e[o + X]) < 3.4 && Math.abs(p.y - g) < 1.6 && p.dead <= 0) { e[o + S] = 1; e[o + T] = 0; e[o + VX] = (p.x < e[o + X] ? -1 : 1) * 1.4; this.emit('rattle', e[o + X], g, 0); }
       } else if (st === 1) { if (e[o + T] > 0.45) { e[o + S] = 2; e[o + T] = 0; } }
-      else if (st === 2) { const x = e[o + X] + Math.sign(e[o + VX]) * 9.5 * DT; if (this.groundTop(x) > g - 0.6) e[o + X] = clamp(x, a - 1.5, b + 1.5); if (e[o + T] > 0.28) { e[o + S] = 3; e[o + T] = 0; } }
+      else if (st === 2) { const x = e[o + X] + Math.sign(e[o + VX]) * 9.5 * DT; if (this.under(x, g) > g - 0.6) e[o + X] = clamp(x, a - 1.5, b + 1.5); if (e[o + T] > 0.28) { e[o + S] = 3; e[o + T] = 0; } }
       else if (e[o + T] > 0.9) { e[o + S] = 0; e[o + T] = 0; }
     } else if (d.k === 'tumble') { // bounces along with the wind, over and over
-      const g = this.groundTop(e[o + X]); e[o + VY] -= 24 * DT; e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT;
+      const g = this.under(e[o + X], e[o + Y]); e[o + VY] -= 24 * DT; e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT;
       if (e[o + VY] < 0 && e[o + Y] <= g) { e[o + Y] = g; e[o + VY] = 6.5 + ((i * 7) % 3); }
-      if (e[o + VX] < 0 ? e[o + X] < a : e[o + X] > b) { e[o + X] = e[o + VX] < 0 ? b : a; e[o + Y] = Math.max(this.groundTop(e[o + X]), d.y) + 2.5; e[o + VY] = 0; }
+      if (e[o + VX] < 0 ? e[o + X] < a : e[o + X] > b) { e[o + X] = e[o + VX] < 0 ? b : a; e[o + Y] = Math.max(this.under(e[o + X], e[o + Y]), d.y) + 2.5; e[o + VY] = 0; }
     } else if (d.k === 'drone') { // hovers over you and lets go of a bolt
       if (e[o + S] === 0) { const near = Math.abs(p.x - e[o + X]) < 11 && p.dead <= 0, to = clamp(near ? p.x + p.vx * 0.25 : d.x, a, b), dx = clamp(to - e[o + X], -2.7 * DT, 2.7 * DT); e[o + X] += dx; e[o + VX] = p.x < e[o + X] ? -1 : 1; e[o + Y] = d.y + Math.sin(s.t * 2.4 + i) * 0.15; if (near && e[o + T] > 1.9 && Math.abs(p.x - e[o + X]) < 1.4 && p.y < e[o + Y]) { e[o + S] = 1; e[o + T] = 0; this.emit('beep', e[o + X], e[o + Y], 0); } }
-      else if (e[o + T] > 0.42) { e[o + S] = 0; e[o + T] = 0; if (this.groundTop(e[o + X]) > -Infinity) this.lob(s, e[o + X], e[o + Y] - 0.4, e[o + X], 0.62); }
+      else if (e[o + T] > 0.42) { e[o + S] = 0; e[o + T] = 0; if (this.under(e[o + X], e[o + Y]) > -Infinity) this.lob(s, e[o + X], e[o + Y] - 0.4, e[o + X], 0.62); }
     } else if (d.k === 'mouse') { // wound up: a dash, a pause to wind down, a dash back
-      const g = this.groundTop(e[o + X]); e[o + Y] = g; if (!e[o + VX]) e[o + VX] = -1;
+      const g = this.under(e[o + X], e[o + Y]); e[o + Y] = g; if (!e[o + VX]) e[o + VX] = -1;
       if (e[o + S] === 0) { if (e[o + T] > 0.8) { e[o + S] = 1; e[o + T] = 0; e[o + VX] = e[o + X] > (a + b) / 2 ? -1 : 1; } } else { e[o + X] += Math.sign(e[o + VX]) * (d.v ?? 7.5) * DT; if (e[o + X] < a || e[o + X] > b) { e[o + X] = clamp(e[o + X], a, b); e[o + S] = 0; e[o + T] = 0; } }
     } else if (d.k === 'snowball') { // rolls down its lane, bigger and bigger, breaks at the end and starts again
       if (e[o + S] === 1) { if (e[o + T] > (d.per ?? 1.2)) { e[o + S] = 0; e[o + T] = 0; e[o + X] = b; } return; }
-      e[o + VX] = -(d.v ?? 4.6); e[o + X] += e[o + VX] * DT; const g = this.groundTop(e[o + X]); if (g > -Infinity) e[o + Y] = Math.max(g, e[o + Y] - 12 * DT);
+      e[o + VX] = -(d.v ?? 4.6); e[o + X] += e[o + VX] * DT; const g = this.under(e[o + X], e[o + Y]); if (g > -Infinity) e[o + Y] = Math.max(g, e[o + Y] - 12 * DT);
       if (e[o + X] < a) { e[o + S] = 1; e[o + T] = 0; this.emit('poof', e[o + X], e[o + Y] + 0.8, 0); return; }
     } else if (d.k === 'penguin') { // waddles; sees you, flops on its belly and slides
-      const g = this.groundTop(e[o + X]), st = e[o + S]; e[o + Y] = g;
+      const g = this.under(e[o + X], e[o + Y]), st = e[o + S]; e[o + Y] = g;
       if (st === 0) { e[o + X] += e[o + VX] * DT; if (e[o + X] < a) e[o + VX] = Math.abs(e[o + VX]); if (e[o + X] > b) e[o + VX] = -Math.abs(e[o + VX]); if (e[o + T] > 0.9 && Math.abs(p.x - e[o + X]) < 7 && Math.abs(p.y - g) < 1.6 && p.dead <= 0) { e[o + S] = 1; e[o + T] = 0; e[o + VX] = (p.x < e[o + X] ? -1 : 1) * 1.3; this.emit('squeak', e[o + X], g, 0); } }
       else if (st === 1) { if (e[o + T] > 0.4) { e[o + S] = 2; e[o + T] = 0; } }
-      else if (st === 2) { const x = e[o + X] + Math.sign(e[o + VX]) * 9 * (1 - e[o + T] / 1.5) * DT; if (this.groundTop(x) > g - 0.6 && x > a - 2 && x < b + 2) e[o + X] = x; if (e[o + T] > 1.1) { e[o + S] = 3; e[o + T] = 0; } }
+      else if (st === 2) { const x = e[o + X] + Math.sign(e[o + VX]) * 9 * (1 - e[o + T] / 1.5) * DT; if (this.under(x, g) > g - 0.6 && x > a - 2 && x < b + 2) e[o + X] = x; if (e[o + T] > 1.1) { e[o + S] = 3; e[o + T] = 0; } }
       else if (e[o + T] > 0.6) { e[o + S] = 0; e[o + T] = 0; }
     } else if (d.k === 'wisp') {
       e[o + X] = d.x + Math.sin(s.t * 1.1 + (d.ph ?? 0) * 6) * (d.dx ?? 0.6); e[o + Y] = d.y + Math.sin(s.t * 1.7 + (d.ph ?? 0) * 6) * (d.dy ?? 0.35); e[o + VX] = p.x < e[o + X] ? -1 : 1; if (Sim.wispOn(d, s.t) < 0.45) return;
     } else if (d.k === 'frog') { // sits, then leaps at the hero, as far as its patch allows
-      const g = this.groundTop(e[o + X]);
+      const g = this.under(e[o + X], e[o + Y]);
       if (e[o + S] === 0) { e[o + Y] = g; e[o + VX] = p.x < e[o + X] ? -1 : 1; if (e[o + T] > 1.05 && Math.abs(p.x - e[o + X]) < 9 && p.dead <= 0) { e[o + S] = 1; e[o + T] = 0; e[o + VY] = 14; e[o + VX] = clamp(clamp(p.x, a, b) - e[o + X], -4.2, 4.2) / 0.82; this.emit('croak', e[o + X], g, 0); } }
       else { e[o + VY] -= 34 * DT; e[o + X] = clamp(e[o + X] + e[o + VX] * DT, a, b); e[o + Y] += e[o + VY] * DT; if (e[o + VY] < 0 && e[o + Y] <= g) { e[o + Y] = g; e[o + S] = 0; e[o + T] = 0; } }
     } else if (d.k === 'monkey') { // stays put and throws
       e[o + VX] = p.x < e[o + X] ? -1 : 1; if (e[o + S] === 0 && e[o + T] > 1.7 && Math.abs(p.x - e[o + X]) < 10 && Math.abs(p.y - e[o + Y]) < 7 && p.dead <= 0) { e[o + S] = 1; e[o + T] = 0; }
-      if (e[o + S] === 1 && e[o + T] > 0.4) { e[o + S] = 0; e[o + T] = 0; if (this.groundTop(p.x) > -Infinity) this.lob(s, e[o + X], e[o + Y] + 1.1, p.x, 1.05); }
+      if (e[o + S] === 1 && e[o + T] > 0.4) { e[o + S] = 0; e[o + T] = 0; if (this.under(p.x, p.y) > -Infinity) this.lob(s, e[o + X], e[o + Y] + 1.1, p.x, 1.05); }
     } else if (d.k === 'snapper') { // rooted; stretches its neck at whoever comes close
-      const st = e[o + S], g = this.groundTop(d.x); if (!d.h) e[o + Y] = g;
+      const st = e[o + S], g = this.under(d.x, d.y); if (!d.h) e[o + Y] = g;
       if (st === 0) { if (e[o + T] > 1.1 && Math.abs(p.x - d.x) < 3.3 && Math.abs(p.y - e[o + Y]) < 3 && p.dead <= 0) { e[o + S] = 1; e[o + T] = 0; this.emit('rattle', d.x, g, 0); } }
       else if (st === 1) { if (e[o + T] > 0.42) { const dx = p.x - d.x, dy = p.y + 0.4 - e[o + Y], L = Math.max(1, Math.hypot(dx, dy) / 2.7); e[o + VX] = dx / L; e[o + VY] = Math.max(0.4, dy / L); e[o + S] = 2; e[o + T] = 0; this.emit('snap', d.x, g, 0); } }
       else if (st === 2) { if (e[o + T] > 0.42) { e[o + S] = 3; e[o + T] = 0; } } else if (e[o + T] > 0.5) { e[o + S] = 0; e[o + T] = 0; }
@@ -721,7 +739,7 @@ export class Sim {
   /** Throws one of the pooled projectiles so that it lands at tx. */
   private lob(s: State, x: number, y: number, tx: number, flight = 1.55) {
     const e = s.e, slot = this.L.ents.findIndex((q, j) => q.k === 'toast' && !e[j * N + A]); if (slot < 0) return;
-    const q = slot * N, floor = this.groundTop(tx); e[q + A] = 1; e[q + T] = 0; e[q + X] = x; e[q + Y] = y; e[q + VY] = ((26 * flight * flight) / 2 - (y - floor)) / flight; e[q + VX] = (tx - x) / flight; this.emit('toast', x, y, 0);
+    const q = slot * N, floor = this.under(tx, this.L.free ? s.p.y + 0.5 : 0); e[q + A] = 1; e[q + T] = 0; e[q + X] = x; e[q + Y] = y; e[q + VY] = ((26 * flight * flight) / 2 - (y - floor)) / flight; e[q + VX] = (tx - x) / flight; this.emit('toast', x, y, 0);
   }
 
   /**

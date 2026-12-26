@@ -1,4 +1,5 @@
 /** The first map: ten levels through the meadow, the kitchen, the moon and the workbench. The builder explains how far everyone jumps. */
+import { thereAndBack, upUpUp } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import { FACTORY } from './levels-factory.ts';
 import { FROST } from './levels-frost.ts';
@@ -116,28 +117,6 @@ function counter(): Level {
   return b.done();
 }
 
-function steam(): Level {
-  const b = new B('Full Steam', 1, [0, 1, 2], 85); let o: At, g: At;
-  o = b.g(12); b.beads(6, 1, 4); b.hint(9.5, 0, 'steam');
-  g = b.gap(6, 5); b.add('steam', g.x + 3, g.y - 3, { w: 3.4, h: 10 }); b.col(g.x + 3, g.y + 2, 5);
-  o = b.g(9); b.add('egg', o.x + 5, o.y); 
-  g = b.gap(16, 0); b.add('steam', g.x + 5, g.y - 4, { w: 3, h: 8 }).add('steam', g.x + 11.5, g.y - 4, { w: 3, h: 9 }); b.beads(g.x + 2, g.y + 3, 10, 1.4, 0.8); b.eye(g.x + 11.5, g.y + 6.6, 0);
-  o = b.g(11); b.check(o, 2); b.add('burner', o.x + 5, o.y, { per: 2.6, on: 1.2 }).add('burner', o.x + 8, o.y, { per: 2.6, on: 1.2, ph: 0.35 });
-  b.up(-3.5); o = b.g(8); b.add('crack', o.x + 4.4, o.y, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 1.4, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 2.8, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 4.2, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 5.6, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 7, { w: 1.3, h: 1.4 });
-  o = b.g(14); b.beads(o.x + 1, o.y + 1, 4); b.add('fork', o.x + 5, o.y + 6).add('fork', o.x + 8, o.y + 6).add('fork', o.x + 11, o.y + 6); 
-  g = b.gap(9, 1); b.add('faller', g.x + 0.8, g.y, { w: 2 }).add('faller', g.x + 3.6, g.y + 0.6, { w: 2 }).add('faller', g.x + 6.4, g.y + 1, { w: 2 }); b.beads(g.x + 1.8, g.y + 1.8, 3, 2.8);
-  o = b.g(9); b.check(o, 2); b.add('egg', o.x + 5, o.y, { a: o.x + 3.5, b: o.x + 8 }); b.power(o.x + 3, o.y, 'pepper');
-  // Button upstairs, gate downstairs.
-  o = b.g(18); b.box(o.x + 3, o.y + 5.6, 6, 0.8); b.add('steam', o.x + 11.5, o.y, { w: 3, h: 9.5 }); b.gate(o.e - 2, o.y, 12, 1, o.x + 5, o.y + 6.4, true); b.beads(o.x + 6.2, o.y + 7.3, 3); b.add('urchin', o.x + 6, o.y, { a: o.x + 3, b: o.x + 9 });
-  g = b.gap(7); b.add('cutter', g.x + 3.5, g.y + 6, { w: 4.4, a: 0.9, per: 2.6 }); b.shelf(g.x + 2.4, g.y, 2.2);
-  o = b.g(9); b.check(o, 2); b.box(o.x + 5, o.y, 1.6, 3); b.add('buzz', o.x + 6, o.y + 4.6, { dx: 2.4 }); b.power(o.x + 3.4, o.y, 'shield');
-  g = b.gap(20, 2); b.add('steam', g.x + 4, g.y - 6, { w: 2.6, h: 9 }).add('peg', g.x + 9, g.y + 5.2).add('steam', g.x + 15, g.y - 6, { w: 2.6, h: 9.5 }); b.add('buzz', g.x + 12, g.y + 3, { dx: 1.5 }); b.eye(g.x + 9, g.y - 2.4, 1); b.shelf(g.x + 8, g.y - 3.2, 2.2); b.throwArc(g.x + 9, g.y + 5.2, 11, -3.2, 4, 0.75);
-  o = b.g(12); b.check(o, 1.5); b.box(o.x + 4, o.y + 1.02, 6, 1.6); b.beads(o.x + 5, o.y + 0.5, 5); b.add('egg', o.x + 7, o.y + 2.62 - 2.62, { a: o.x + 10.4, b: o.x + 11.6 });
-  g = b.gap(7, 0); b.beads(g.x, g.y + 2.2, 5, 1.6, 1.2); b.shelf(g.x + 1, g.y + 6.6, 2.4); b.eye(g.x + 2.2, g.y + 7.4, 2);
-  b.g(17);
-  return b.done();
-}
-
 function toaster(): Level {
   const b = new B('The Toastmaster', 1, [0, 1, 2], 90); let o: At, g: At;
   o = b.g(11); b.beads(5, 1, 5);
@@ -176,25 +155,6 @@ function moon(): Level {
   g = b.gap(13, 1); b.add('seesaw', g.x + 4, g.y - 0.6, { w: 6 }); b.add('peg', g.x + 8.8, g.y + 3.6); b.add('moth', g.x + 11, g.y + 6); b.shelf(g.x + 12, g.y + 7.2, 2.4); b.eye(g.x + 13.2, g.y + 8, 2);
   o = b.g(9, 0, 0.5, 0); b.beads(o.x + 2, o.y + 1.4, 5);
   b.g(17, 0, 0.8, 0);
-  return b.done();
-}
-
-function clock(): Level {
-  const b = new B('Tick Tock Sky', 2, [0, 1, 2], 95); let o: At, g: At;
-  o = b.g(11); b.beads(5, 1, 4);
-  g = b.gap(18, 2); b.mover(g.x + 0.8, g.y - 2, 2.6, 4, 1, 4); b.mover(g.x + 9.5, g.y - 1, 2.6, -2, 2, 4, 0.5); b.mover(g.x + 13, g.y, 2.6, 2, 0, 3); b.add('buzz', g.x + 9, g.y + 3.6, { dx: 4 }); b.beads(g.x + 2, g.y + 1, 10, 1.5);
-  o = b.g(7); b.check(o, 2); b.add('urchin', o.x + 5, o.y, { a: o.x + 3.6, b: o.x + 6.4 }); b.power(o.x + 3, o.y, 'springs');
-  g = b.gap(24, 3); for (let i = 0; i < 4; i++) b.add('peg', g.x + 4 + i * 5.2, g.y + 2 + i * 0.7); b.add('cutter', g.x + 11.8, g.y + 8.6, { w: 4, a: 1, per: 2.6 }); b.beads(g.x + 5.6, g.y + 2.4, 3, 1, 0.5); b.beads(g.x + 16, g.y + 3.8, 3, 1, 0.5); b.shelf(g.x + 11, g.y - 4, 3); b.eye(g.x + 12.5, g.y - 3.2, 0);
-  o = b.g(9); b.check(o, 2); b.add('moth', o.x + 7, o.y + 4.4);
-  // Drop shaft with cracked floors: Thud goes straight down.
-  g = b.gap(4, 0); b.box(g.x + 4, g.y - 9, 1.2, 14.5); for (let i = 0; i < 3; i++) b.add('crack', g.x, g.y - 0.9 - i * 3, { w: 4, h: 0.9 }); for (const y of [1.5, 2.3, 4.5, 5.3]) b.add('bead', g.x + 2, g.y - y);
-  b.x = g.x; b.y = g.y - 12; o = b.g(18); b.check(o, 7); b.add('urchin', o.x + 11, o.y, { a: o.x + 9, b: o.x + 16 }); b.beads(o.x + 8, o.y + 1, 6); b.power(o.x + 8.2, o.y, 'pepper');
-  g = b.gap(6, 5); b.add('steam', g.x + 3, g.y - 7, { w: 3.6, h: 13 }); b.col(g.x + 3, g.y, 5); b.eye(g.x + 3, g.y + 7.4, 1);
-  o = b.g(10); b.add('urchin', o.x + 5, o.y, { a: o.x + 3, b: o.x + 9, v: 1.6 }); b.add('moth', o.x + 7, o.y + 5);
-  g = b.gap(12); b.add('faller', g.x + 1, g.y, { w: 1.7 }).add('faller', g.x + 5, g.y + 0.8, { w: 1.7 }).add('faller', g.x + 9, g.y + 0.4, { w: 1.7 }).add('cutter', g.x + 3.8, g.y + 7, { w: 4.6, a: 0.8, per: 2.4 }).add('cutter', g.x + 7.8, g.y + 7, { w: 4.6, a: 0.8, per: 2.4, ph: 0.5 });
-  o = b.g(15); b.check(o, 2); b.box(o.x + 5, o.y + 1.02, 4, 6); b.gate(o.e - 1.3, o.y, 12, 1, o.x + 11.5, o.y, true); b.add('moth', o.x + 11, o.y + 5); b.beads(o.x + 5.6, o.y + 0.5, 4);
-  g = b.gap(16, 0); b.add('bounce', g.x + 3, g.y - 1.2, { v: 20 }).add('bounce', g.x + 8, g.y - 1.2, { v: 20 }).add('bounce', g.x + 13, g.y - 1.2, { v: 20 }); b.shelf(g.x + 2, g.y - 1.2, 2); b.shelf(g.x + 7, g.y - 1.2, 2); b.shelf(g.x + 12, g.y - 1.2, 2); b.beads(g.x + 3, g.y + 4, 3, 5); b.eye(g.x + 8, g.y + 6.8, 2);
-  b.g(18);
   return b.done();
 }
 
@@ -239,4 +199,4 @@ function finale(): Level {
   return b.done();
 }
 
-export const LEVELS: Level[] = [first(), long(), gulpo(), counter(), steam(), toaster(), moon(), clock(), chase(), finale(), ...SAND, ...JUNGLE, ...FROST, ...FACTORY];
+export const LEVELS: Level[] = [first(), long(), gulpo(), counter(), thereAndBack(), toaster(), moon(), upUpUp(), chase(), finale(), ...SAND, ...JUNGLE, ...FROST, ...FACTORY];

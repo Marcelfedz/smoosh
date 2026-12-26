@@ -73,6 +73,13 @@ export class B {
   pegs(n: number, step = 5.2, dy = 0, rise = 0) { const g = this.gap(4.2 + (n - 1) * step + 4.6, dy); for (let i = 0; i < n; i++) { this.add('peg', g.x + 4.2 + i * step, g.y + 4.3 + i * rise); if (i < n - 1) this.beads(g.x + 5.8 + i * step, g.y + 4.9 + i * rise, 3, 1, 0.5); } return g; }
   fallers(n: number, w = 2, step = 3, lift = [0, 0.7]) { const g = this.gap(n * step + 1); for (let i = 0; i < n; i++) this.add('faller', g.x + 0.9 + i * step, g.y + lift[i % lift.length], { w }); this.beads(g.x + 1.9, g.y + 1.8, n, step); return g; }
   fallersAt(x: number, y: number, n: number, step: number, w = 1.9) { for (let i = 0; i < n; i++) this.add('faller', x + i * step, y + (i % 2) * 0.6, { w }); return this.beads(x + 0.9, y + 2, n, step); }
+  key(x: number, y: number, id: number) { return this.add('key', x, y + 0.9, { id }); }
+  /** A door that opens with a key: h high, standing on y. */
+  door(x: number, y: number, h: number, id: number) { return this.add('gate', x, y, { w: 1, h, id, text: 'lock' }); }
+  /** Two walls to climb between, from y up; the floor is whatever ground is already there. */
+  walls(x0: number, x1: number, y: number, h: number, t = 1.6) { return this.box(x0 - t, y, t, h).box(x1, y, t, h); }
+  /** Ends the level with the arch at x, y, wherever that is. drop: how far one can fall below the last flag. */
+  finish(x: number, y: number, drop = 0): Level { this.add('goal', x, y); this.L.end = Math.max(...this.L.grounds.map((g) => g.x1)); this.L.free = true; if (drop) this.L.drop = drop; this.pools(); return this.L; }
   /** The arena at the end: a flat floor, two shelves, a gate that opens when the boss is beaten. */
   arena(boss: Kind, w = 28, shots = 0, waves = 0) {
     const o = this.g(w); this.check(o, 0.6).hint(o.x + 2, o.y, boss).add(boss, o.e - 4.3, o.y, { a: o.x + 3, b: o.e - 0.4, id: 0 }).shelf(o.x + 6.5, o.y + 3, 3).shelf(o.e - 9.5, o.y + 3, 3).power(o.x + 4.6, o.y, 'shield', 25);
@@ -87,5 +94,19 @@ export class B {
   private beadsOver(g: At, n: number, step: number) { this.beads(g.x + 2.2, g.y + 1.5, n, step); return g; }
   /** Open water; fish leap out of it. */
   water(w: number, fish: number[] = [], dy = 0) { const g = this.gap(w, dy); this.add('pool', g.x, g.y - 1.4 + Math.min(0, dy), { w }); fish.forEach((x, i) => this.add('piranha', g.x + x, g.y - 1.8 + Math.min(0, dy), { dy: 5, per: 2.6, ph: i * 0.37 })); return g; }
-  done(): Level { if (this.L.ents.some((e) => e.k === 'monkey' || e.k === 'drone') && !this.L.ents.some((e) => e.k === 'toast')) for (let i = 0; i < 6; i++) this.add('toast', 0, -50); if (this.L.ents.some((e) => e.k === 'power' && e.n === 2)) for (let i = 0; i < 6; i++) this.add('pellet', 0, -50); const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
+  /** Hands out the projectiles some creatures need. */
+  private pools() { if (this.L.ents.some((e) => e.k === 'monkey' || e.k === 'drone') && !this.L.ents.some((e) => e.k === 'toast')) for (let i = 0; i < 6; i++) this.add('toast', 0, -50); if (this.L.ents.some((e) => e.k === 'power' && e.n === 2)) for (let i = 0; i < 6; i++) this.add('pellet', 0, -50); }
+  done(): Level { this.pools(); const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
+}
+
+/** The same level the other way round: starts on the right and runs to the left. */
+export function mirror(L: Level, name: string): Level {
+  const E = L.end, W: Partial<Record<Kind, number>> = { mover: 3, faller: 2, crack: 1, lump: 1, gate: 1, spikes: 1, quick: 4, wind: 10, belt: 6, ice: 6, pool: 6, croc: 2.4, shutter: 1 };
+  const ents = L.ents.filter((e) => e.k !== 'goal').map((e): Ent => {
+    const q = { ...e }, wide = W[e.k]; q.x = wide !== undefined && !(e.k === 'mover' && e.a) ? E - e.x - (e.w ?? wide) : E - e.x;
+    if (e.dx !== undefined && ['mover', 'wind', 'belt'].includes(e.k)) q.dx = -e.dx; if (e.k === 'mover' && e.a) q.per = -(e.per ?? 8);
+    if (e.k !== 'mover' && e.k !== 'cutter' && e.a !== undefined && e.b !== undefined) { q.a = E - e.b; q.b = E - e.a; } if (e.k === 'tumble' || e.k === 'snowball') q.v = -(e.v ?? 0); return q;
+  });
+  const goal = L.ents.find((e) => e.k === 'goal')!; ents.push({ ...goal, x: E - goal.x - 1.2 });
+  return { ...L, name, free: true, start: [E - L.start[0], L.start[1]], grounds: L.grounds.map((g) => ({ x0: E - g.x1, x1: E - g.x0, ys: [...g.ys].reverse() })), boxes: L.boxes.map((q) => ({ ...q, x: E - q.x - q.w })), ents };
 }
