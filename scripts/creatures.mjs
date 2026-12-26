@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Checks the enemies, hazards and later bosses one by one on small made-up levels. */
-import { BOSSES, Sim } from '../src/sim/sim.ts';
+import { BOSSES, bossHeight, Sim } from '../src/sim/sim.ts';
 let bad = 0; const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad++; };
 const world = (ents, grounds = [{ x0: 0, x1: 90, ys: [0] }]) => ({ name: 't', world: 0, heroes: [0, 1, 2], start: [3, 0], grounds, boxes: [], ents: [...ents, { k: 'goal', x: 85, y: 0 }], end: 90, par: 1 });
 const run = (s, st, sec, inp = {}, until = () => false) => { for (let i = 0; i < sec * 60 && !until(st); i++) s.step(st, { x: 0, jump: false, down: false, pick: -1, ...(typeof inp === 'function' ? inp(i, st) : inp) }); return st; };
@@ -21,9 +21,16 @@ const put = (st, x, y, hero = 0) => { Object.assign(st.p, { x, y, hero, vx: 0, v
   const s3 = new Sim(world([{ k: 'tumble', x: 30, y: 0, a: 4, b: 30 }])), u = s3.init(); put(u, 60, 0.1); let lo = 99, hi = 0; run(s3, u, 20, () => { lo = Math.min(lo, slot(u, 0, 0)); hi = Math.max(hi, slot(u, 0, 0)); return {}; }); ok('tumbleweeds cross the whole stretch again and again', lo < 5 && hi > 29);
   const s4 = new Sim(world([{ k: 'vulture', x: 20, y: 6 }])), v = s4.init(); put(v, 19, 0.1); run(s4, v, 5, {}, () => v.p.hp < 3); ok('the vulture swoops down on you', v.p.hp === 2); const s5 = new Sim(world([{ k: 'vulture', x: 20, y: 6 }])), y = s5.init(); put(y, 40, 0.1); run(s5, y, 5); ok('but not from far away', slot(y, 0, 6) === 0);
 }
+{ // the jungle
+  const water = [{ x0: 0, x1: 10, ys: [0] }, { x0: 16, x1: 90, ys: [0] }], s = new Sim(world([{ k: 'croc', x: 11, y: 0, w: 3, per: 4.6 }], water)), st = s.init(); put(st, 12.5, 0.4); run(s, st, 1); ok('a crocodile carries you', st.p.on === 0); run(s, st, 4, {}, () => st.falls); ok('until it dives', st.falls === 1);
+  const f = new Sim(world([{ k: 'frog', x: 20, y: 0, a: 12, b: 26 }])), a = f.init(); put(a, 15, 0.1); run(f, a, 4, {}, () => a.p.hp < 3); ok('the frog leaps at you', a.p.hp === 2);
+  const pool = Array.from({ length: 6 }, () => ({ k: 'toast', x: 0, y: -50 })), m = new Sim(world([{ k: 'monkey', x: 20, y: 0 }, ...pool])), b = m.init(); put(b, 13, 0.1); run(m, b, 5, {}, () => b.p.hp < 3); ok('the monkey hits whoever stands still', b.p.hp === 2); const b2 = m.init(); put(b2, 13, 0.1); run(m, b2, 6, (i) => ({ x: Math.floor(i / 45) % 2 ? 1 : -1 })); ok('but misses whoever keeps moving', b2.p.hp === 3);
+  const n = new Sim(world([{ k: 'snapper', x: 20, y: 0 }])), d = n.init(); put(d, 17.8, 0.1); run(n, d, 4, {}, () => d.p.hp < 3); ok('the snapper reaches out', d.p.hp === 2); const d2 = n.init(); put(d2, 16, 0.1); run(n, d2, 5); ok('not further than its neck', d2.p.hp === 3); const d3 = n.init(); put(d3, 20, 5, 2); run(n, d3, 1.5, { down: true }); ok('and Thud flattens it', !slot(d3, 0, 4));
+  const q = new Sim(world([{ k: 'piranha', x: 13, y: -1.8, dy: 5 }], water)), h = q.init(); let top = -9; run(q, h, 5, () => { top = Math.max(top, slot(h, 0, 1)); return {}; }); ok('fish leap above the banks', top > 2.8 && top < 3.6);
+}
 for (const k of Object.keys(BOSSES).filter((q) => !['gulpo', 'toaster', 'pin'].includes(q))) { // a patient fighter: keeps away, jumps on it when dizzy
   const pool = [...Array.from({ length: 9 }, () => ({ k: 'toast', x: 30, y: 0 })), ...Array.from({ length: 4 }, () => ({ k: 'wave', x: 30, y: 0 }))], s = new Sim(world([{ k, x: 40, y: 0, a: 20, b: 48, id: 0 }, ...pool])), st = s.init(); put(st, 24, 0.1); let dizzy = 0, was = 0;
-  run(s, st, 150, (i) => { const x = slot(st, 0, 0), S = slot(st, 0, 6), p = st.p, B = BOSSES[k]; if (S === 3 && was !== 3) dizzy++; was = S; p.hp = Math.max(p.hp, 3); if (S === 3) return { x: Math.abs(x - p.x) < 0.3 ? 0 : Math.sign(x - p.x), jump: Math.abs(x - p.x) < 4.5 && (p.on !== -2 ? i % 8 < 5 : p.vy > 1 ? true : p.y < slot(st, 0, 1) + B.h ? i % 10 < 5 : false) }; const far = x < 34 ? 45 : 23; return { x: Math.abs(p.x - far) < 0.5 ? 0 : Math.sign(far - p.x), jump: i % 50 < 14 }; }, () => slot(st, 0, 6) === 5);
+  run(s, st, 150, (i) => { const x = slot(st, 0, 0), S = slot(st, 0, 6), p = st.p, B = BOSSES[k]; if (S === 3 && was !== 3) dizzy++; was = S; p.hp = Math.max(p.hp, 3); if (S === 3) return { x: Math.abs(x - p.x) < 0.3 ? 0 : Math.sign(x - p.x), jump: Math.abs(x - p.x) < 4.5 && (p.on !== -2 ? i % 8 < 5 : p.vy > 1 ? true : p.y < slot(st, 0, 1) + bossHeight(k, slot(st, 0, 7)) * 0.9 && p.vy < 1 ? i % 10 < 5 : false) }; const far = Math.max(22, Math.min(46, x + (x < 34 ? 13 : -13))); return { x: Math.abs(p.x - far) < 0.5 ? 0 : Math.sign(far - p.x), jump: i % 50 < 14 }; }, () => slot(st, 0, 6) === 5);
   ok(`${k} can be beaten (${st.t.toFixed(0)} s, dizzy ${dizzy} times)`, slot(st, 0, 6) === 5); ok(`${k} opens the gate`, st.gates === 1);
 }
 process.exit(bad ? 1 : 0);

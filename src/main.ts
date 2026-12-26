@@ -23,6 +23,8 @@ const HINTS: Record<string, string> = {
   pepper: 'Hot pepper! For 12 seconds, hold <kbd>F</kbd> to spit clay at your enemies',
   quick: 'Quicksand! Keep jumping. Heavy heroes sink faster', scorpion: 'Tail up means it is about to strike. Jump on it when the tail is down', wind: 'The wind carries Noodle a long way: float with it', storm: 'Too strong for the light ones. Only Thud walks through a storm',
   boulder: 'Something is rolling behind you. Run, and do not look back!', worm: 'Watch the moving sand and get away before it bursts out. Jump on it when it is dizzy', sphinx: 'Dodge the scarabs and jump the waves. When it gets dizzy, jump on its head',
+  croc: 'Crocodiles make fine stepping stones, until they shiver and dive', frog: 'Frogs leap right at you. Move, then jump on them', snapper: 'Do not step near the snapper. Only Thud, a pellet or a thrown Noodle can flatten it', fish: 'Fish leap in rhythm. Watch once, then go',
+  toad: 'Run under the big toad when it jumps. When it is out of breath, jump on it', totem: 'Every two hits the totem loses a head. Get on top when it is dizzy',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };

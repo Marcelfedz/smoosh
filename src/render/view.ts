@@ -1,6 +1,6 @@
 /** Draws a running simulation: figures posed on twos (12 a second) while the camera and positions stay smooth. */
 import * as THREE from 'three';
-import { A, BOSSES, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
+import { A, bossHeight, BOSSES, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
 import { Bits } from './bits.ts';
 import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
 import { bubble, cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, title, type Figure, type Rig } from './models.ts';
@@ -75,6 +75,14 @@ export class Stage {
       case 'spikes': { const w = d.w ?? 1; for (let q = 0; q < Math.round(w / 0.5); q++) for (const z of [-0.6, 0.15]) { const m = add(prop('spike')); m.position.set(0.25 + q * 0.5, 0, z); m.rotation.z = Math.sin(q * 9 + z) * 0.12; } g.position.set(d.x, d.y, 0); break; }
       case 'burner': { add(prop('burner')); const f = add(prop('flame'), hot(1.3)); f.castShadow = false; f.position.y = 0.1; g.position.set(d.x, d.y, 0); up = (_e, _o, t) => { const k = Sim.burnerOn(d, t), st = Math.floor(t * 12); f.visible = k > 0; const h = k === 2 ? 1.45 + Math.sin(st * 2.1) * 0.15 : 0.22 + (st % 2) * 0.08; f.scale.set(k === 2 ? 1.05 + Math.sin(st * 1.7) * 0.08 : 0.5, h, 1); }; break; }
       case 'cutter': { const m = add(prop('cutter'), clay({ vertexColors: true, rough: 0.25 })); add(tint(new THREE.CylinderGeometry(0.035, 0.035, d.w ?? 3, 6).translate(0, (d.w ?? 3) / 2, 0), 0xfff0d8)); up = (_e, _o, t) => { const [x, y] = Sim.cutterPos(d, t); g.position.set(x, y, 0); g.rotation.z = Math.atan2(d.x - x, d.y - y) * -1; m.rotation.z = Math.sin(t * 2) * 0.2; }; wide = 8; break; }
+      case 'pool': { // a slab of water with ripples
+        const w = d.w ?? 6; add(slab(-0.3, -9, w + 0.6, 9, -3.4, 0.9, 0.12, 0x2f9fb0, 0.03, i), clay({ vertexColors: true, rough: 0.22, bump: 0.3, glow: 0.12 })); const rp: THREE.Mesh[] = []; for (let q = 0; q < Math.max(3, Math.round(w / 2)); q++) { const m = add(tint(new THREE.TorusGeometry(0.4, 0.035, 5, 20).rotateX(Math.PI / 2), 0xbff0ee)); m.castShadow = false; rp.push(m); } g.position.set(d.x, d.y, 0);
+        up = (_e, _o, t) => { const k = Math.floor(t * 12) / 12; rp.forEach((m, q) => { const u = (k * 0.35 + q * 0.37) % 1; m.position.set(((q * 0.618 + Math.floor(k * 0.35 + q * 0.37) * 0.31) % 1) * w, 0.03, -1.8 + (q % 3) * 0.95); m.scale.set(0.4 + u * 1.5, 1 - u, 0.3 + u * 0.8); }); }; wide = w; break;
+      }
+      case 'croc': {
+        const w = d.w ?? 2.4, m = add(prop('croc')); m.scale.set(w / 2.9, 1, 1.15); for (const z of [0.3, -0.3]) { const y = new Eye(0.12); y.position.set(w / 2.9 * 1.12, 0.5, z); y.rotation.y = 0.7; g.add(y); }
+        up = (_e, _o, t, s) => { const k = Sim.crocUp(d, t), prev = Sim.crocUp(d, t - 0.35), next = Sim.crocUp(d, t + 0.3), low = k > 0 ? (k < 1 ? (1 - k) * 0.25 + Math.sin(t * 50) * 0.03 : 0) : 1.1 - (next > 0 ? 0.6 : 0); void prev; g.position.set(d.x + w / 2, d.y - 0.45 - low - (s.p.on === i ? 0.08 : 0), 0); g.rotation.z = Math.sin(t * 1.6 + i) * 0.02; g.visible = low < 1; }; wide = w + 1; break;
+      }
       case 'quick': { // rings that sink towards the middle
         const w = d.w ?? 4, pale = new THREE.Color(K.top).lerp(new THREE.Color(K.body), 0.55).getHex(), rings: THREE.Mesh[] = []; add(slab(-0.1, -9, w + 0.2, 8.9, -2.7, 1.05, 0.16, K.body, 0.05, i)); add(slab(-0.1, -1.1, w + 0.2, 1.02, -2.8, 1.15, 0.14, pale, 0.04, i + 3)); g.position.set(d.x, d.y, 0);
         for (let q = 0; q < 4; q++) { const m = add(tint(new THREE.TorusGeometry(1, 0.055, 6, 28).rotateX(Math.PI / 2), K.top)); m.castShadow = false; m.position.set(w / 2, -0.07, -0.7); rings.push(m); }
@@ -115,7 +123,7 @@ export class Stage {
   }
 
   private creature(d: Ent, i: number, g: THREE.Group) {
-    const k = d.k === 'chaser' ? (this.sim.L.world === 5 ? 'boulder' : 'pin') : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab'][this.sim.L.world] ?? 'toast') : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
+    const k = d.k === 'chaser' ? (this.sim.L.world === 5 ? 'boulder' : 'pin') : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab', 'banana', 'banana'][this.sim.L.world] ?? 'toast') : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
     let trail: { x: number; y: number }[] = [], puff = 0, yaw = 0, roll = 0, lastX = d.x;
     const up: View['up'] = (e, o, t, s) => {
       const x = e[o + X], y = e[o + Y], st = e[o + S], k2 = e[o + T], alive = e[o + A] > 0, t12 = Math.floor(t * 12) / 12, p = s.p;
@@ -127,6 +135,10 @@ export class Stage {
         if (d.k === 'slug') sq = 1 + Math.sin(t12 * 9 + i) * 0.13; if (d.k === 'urchin') f.root.rotation.z = Math.sin(t12 * 7 + i) * 0.16;
         if (d.k === 'egg') sq = st === 0 ? (k2 > 0.6 ? 0.78 : 1 + Math.sin(k2 * 25) * 0.1 * Math.exp(-k2 * 6)) : 1 + Math.min(0.25, Math.abs(e[o + VY]) * 0.02);
         if (d.k === 'scorpion') { const tl = f.parts.tail, w2 = st === 1 ? -0.55 - Math.sin(t * 50) * 0.06 : st === 2 ? 1.05 : st === 3 ? 0.75 : Math.sin(t12 * 6) * 0.1; tl.rotation.x += (w2 - tl.rotation.x) * 0.35; sq = st === 1 ? 0.88 : 1 + Math.sin(t12 * 12) * 0.05; }
+        if (d.k === 'frog') { sq = st === 0 ? (k2 > 0.75 ? 0.72 : 1 + Math.sin(t12 * 5) * 0.05) : 1 + Math.min(0.3, Math.abs(e[o + VY]) * 0.022); }
+        if (d.k === 'monkey') { const am = f.parts.arm; am.rotation.z = st === 1 ? -1.1 : Math.sin(t12 * 5) * 0.2; am.rotation.x = st === 1 ? -0.5 : 0; sq = 1 + Math.sin(t12 * 7) * 0.05; }
+        if (d.k === 'piranha') { g.visible = y > d.y - 1; f.root.rotation.y = 0.5; g.rotation.z = e[o + VY] < 0 ? Math.PI : 0; if (e[o + VY] < 0) g.position.y += 0.8; }
+        if (d.k === 'snapper') { const [hx, hy] = Sim.snapHead(e, o), sd = st === 2 || st === 3 ? Math.sign(e[o + VX]) || 1 : p.x < x ? -1 : 1, open = st === 1 ? 0.75 + Math.sin(t * 40) * 0.08 : st === 2 ? (k2 < 0.16 ? 0.8 : 0.05) : 0.22 + Math.sin(t12 * 4) * 0.08, L2 = Math.hypot(hx, hy - 0.1); f.root.rotation.y = 0; f.parts.neck.scale.set(1, L2, 1); f.parts.neck.position.y = 0.1; f.parts.neck.rotation.z = -Math.atan2(hx, hy - 0.1) + Math.sin(t12 * 3) * 0.04; f.parts.head.position.set(hx, hy, 0.05); f.parts.head.scale.set(sd, 1, 1); f.parts.top.rotation.z = open; f.parts.low.rotation.z = -open; }
         if (d.k === 'tumble') { f.parts.ball.rotation.z = -x * 1.7; f.root.rotation.y = 0; sq = 1 + Math.max(-0.2, Math.min(0.15, e[o + VY] * 0.02)); }
         if (d.k === 'vulture') { const w = st === 1 && k2 < 0.7 ? 0.35 : Math.sin(t12 * (st === 1 ? 20 : 8)) * 0.55; f.parts['wing1'].rotation.z = w; f.parts['wing-1'].rotation.z = -w; g.rotation.z = st === 1 ? Math.cos(Math.min(1, k2 / 1.55) * Math.PI) * -0.55 * Math.sign(e[o + VX] || 1) : 0; }
         if (d.k === 'buzz' || d.k === 'moth') { const w = Math.sin(t12 * (d.k === 'buzz' ? 40 : 16)) * 0.7; f.parts['wing1'].rotation.set(0, -w * 0.5, w); f.parts['wing-1'].rotation.set(0, w * 0.5, -w); }
@@ -151,6 +163,15 @@ export class Stage {
           if (st !== 6) for (const q of trail) q.y = Math.max(F - 0.35, q.y - 0.16); let sq = 1; if (st === 3) { HD.rotation.z = Math.sin(t12 * 6) * 0.2; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } else HD.rotation.z = st === 6 ? Math.max(-0.7, Math.min(0.7, e[o + VX] * -0.05)) : 0; if (st === 4) sq = 0.5 + Math.min(0.5, k2 * 0.7); if (st === 5) sq = Math.max(0.05, 1 - k2 / 1.4);
           const want = (e[o + VX] < 0 ? -1 : 1) * 0.7; yaw += (want - yaw) * 0.1; HD.rotation.y = yaw; HD.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); HD.position.y = 0.85 * sq;
           for (let q = 0; q < 6; q++) { const m = f.parts[`seg${q}`], pt = trail[Math.min(39, 5 + q * 6)]; m.visible = HD.visible && pt.y > F - 1.8 && st !== 5; m.position.set(pt.x - x, pt.y - y + 0.75 - q * 0.05, -0.12 * q); } if (st === 7 && Math.floor(t * 12) !== puff) { puff = Math.floor(t * 12); this.burst(x, y + 0.3, 2, [0xf0cf8a, 0xe0b468], 3.5, 0.12); } break;
+        }
+        case 'toad': {
+          const want = (p.x < x ? -1 : 1) * 0.65; yaw += (want - yaw) * 0.1; f.root.rotation.y = yaw; let sq = 1 + Math.sin(t12 * 3) * 0.02; const ch = 0.55 + Math.max(0, Math.sin(t12 * 4)) * 0.3; f.parts.chin.scale.setScalar(st === 3 ? 1.35 + Math.sin(t12 * 9) * 0.2 : ch); g.rotation.z = st === 3 ? Math.sin(t12 * 6) * 0.06 : 0;
+          if (st === 1) sq = 1 - Math.min(0.3, k2 * 0.4); if (st === 6) sq = 1 + Math.min(0.25, Math.abs(e[o + VY]) * 0.015); if (st === 3) f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); if (st === 4) sq = 0.45 + Math.min(0.55, k2 * 0.8); if (st === 5) { sq = Math.max(0.05, 1 - k2 / 1.4); if (k2 > 2.2) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
+        }
+        case 'totem': {
+          const want = (p.x < x ? -1 : 1) * 0.6; yaw += (want - yaw) * 0.1; const n = st === 5 ? 1 : Math.ceil(e[o + HP] / 2), H = bossHeight('totem', e[o + HP]) / n; let sq = 1; if (st === 1) sq = 1 - Math.min(0.16, k2 * 0.2); if (st === 6) sq = 1.1; if (st === 4) sq = 0.6 + Math.min(0.4, k2 * 0.7);
+          for (let q = 0; q < 3; q++) { const m = f.parts[`head${q}`], slot = q - (3 - n); m.visible = slot >= 0; m.position.set(st === 3 ? Math.sin(t12 * 7 + slot * 1.3) * 0.14 * (slot + 1) : st === 2 ? -0.1 * slot * Math.sign(e[o + VX]) : 0, slot * H + (st === 6 ? slot * 0.1 : 0), 0); m.rotation.y = yaw + Math.sin(t12 * 2.4 + q * 2) * 0.18 + (st === 9 ? Math.sin(k2 * 18) * 0.4 : 0); m.rotation.z = st === 3 ? Math.sin(t12 * 6 + slot) * 0.08 : 0; }
+          if (st === 3) f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); if (st === 5) { sq = Math.max(0.05, 1 - k2 / 1.4); if (k2 > 2.2) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
         }
         case 'sphinx': {
           const want = (p.x < x ? -1 : 1) * 0.8; yaw += (want - yaw) * 0.08; f.root.rotation.y = yaw; let sq = 1 + Math.sin(t12 * 3) * 0.015; g.rotation.z = 0;
@@ -186,7 +207,7 @@ export class Stage {
       case 'land': this.sqv -= Math.min(9, e.v * 0.45); if (e.v > 9) this.burst(e.x, e.y + 0.1, 5, dust, 3, 0.09); break;
       case 'pound': this.sqv -= 11; this.shake = 0.45; this.burst(e.x, e.y + 0.1, 20, [...dust, 0x7a4fd0], 8, 0.14); break;
       case 'morph': this.burst(e.x, e.y + 0.6, 14, [me, C[(e.v + 1) % 3], C[(e.v + 2) % 3]], 5, 0.13); this.sq = -0.5; this.sqv = 8; break;
-      case 'squash': { const c: Record<string, number[]> = { slug: [0xff6fa5, 0x8f4fd6], egg: [0xfff0d8, 0xffb81c], buzz: [0xffc531, 0x2a1a24], urchin: [0x3a2b52, 0xe5342b], moth: [0x8c78c4, 0xffd76b], scorpion: [0x2f8f8a, 0xe5342b], tumble: [0xb98a4a, 0x8f6a34], vulture: [0x6a4a6a, 0xf29a9a] }; this.burst(e.x, e.y + 0.3, 12, c[this.sim.L.ents[e.v].k], 5.5, 0.12); this.shake = Math.max(this.shake, 0.12); break; }
+      case 'squash': { const c: Record<string, number[]> = { slug: [0xff6fa5, 0x8f4fd6], egg: [0xfff0d8, 0xffb81c], buzz: [0xffc531, 0x2a1a24], urchin: [0x3a2b52, 0xe5342b], moth: [0x8c78c4, 0xffd76b], scorpion: [0x2f8f8a, 0xe5342b], tumble: [0xb98a4a, 0x8f6a34], vulture: [0x6a4a6a, 0xf29a9a], frog: [0xff8f2f, 0x2f7fd0], monkey: [0x8a5230, 0xffd23f], snapper: [0xd83a7a, 0x57bd4c], piranha: [0x2f7fd0, 0xff7a5a] }; this.burst(e.x, e.y + 0.3, 12, c[this.sim.L.ents[e.v].k], 5.5, 0.12); this.shake = Math.max(this.shake, 0.12); break; }
       case 'smash': this.burst(e.x, e.y, 24, [0xe8d2b0, 0xc9a77a, 0x9a7a5a], 8, 0.2); this.shake = 0.3; break;
       case 'bead': this.burst(e.x, e.y, 3, [K.bead], 2.4, 0.06); break;
       case 'eye': this.burst(e.x, e.y, 26, [0xffffff, 0xff4f8b, 0x59d0ff, 0xffd23f], 7, 0.11); break;
@@ -204,6 +225,7 @@ export class Stage {
       case 'crash': case 'slam': this.shake = 0.7; this.burst(e.x, e.y + 0.2, 24, dust, 9, 0.16); break;
       case 'bosshit': this.shake = 0.5; this.burst(e.x, e.y, 30, [0xffd23f, 0xff4f8b, 0xffffff], 9, 0.15); break;
       case 'bossdead': this.shake = 0.9; this.burst(e.x, e.y, 120, [0x3fae5a, 0xe8473f, 0xe0a05a, 0xffd23f], 13, 0.22); break;
+      case 'plop': this.burst(e.x, e.y + 0.3, 7, [0x8fe0e0, 0xffffff], 4, 0.08); break;
       case 'gulp': this.burst(e.x, e.y, 16, dust, 6, 0.14); break;
       case 'burst': this.shake = 0.6; this.burst(e.x, e.y + 0.2, 40, dust, 11, 0.2); break;
       case 'rumble': this.shake = 0.35; this.burst(e.x, e.y + 0.2, 12, dust, 6, 0.13); break;
