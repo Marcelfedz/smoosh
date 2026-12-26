@@ -3,7 +3,7 @@ import '@fontsource/karla/600.css';
 import '@fontsource/karla/800.css';
 import './style.css';
 import * as THREE from 'three';
-import { DT, HP, N, S, PEPPER, Sim, SPRINGS, type Input, type State } from './sim/sim.ts';
+import { BOSSES, DT, HP, N, S, PEPPER, Sim, SPRINGS, type Input, type State } from './sim/sim.ts';
 import { LEVELS } from './sim/levels.ts';
 import { chores, HATS } from './render/models.ts';
 import { MapView } from './render/map.ts';
@@ -159,8 +159,8 @@ function hudFrame() {
   put('who', p.hero * 10 + st.heroes, () => ui.querySelectorAll<HTMLElement>('.who button').forEach((b, i) => { b.hidden = !(st.heroes & (1 << i)); b.classList.toggle('on', i === p.hero); }));
   let h = '', near = 4.2; for (const d of L.ents) if (d.k === 'hint' && Math.abs(d.x - p.x) < near && Math.abs(d.y - p.y) < 5) { h = d.text!; near = Math.abs(d.x - p.x); }
   put('hint', h, () => { const e = ui.querySelector<HTMLElement>('.hint')!; if (h) e.innerHTML = HINTS[h === 'later' && st.heroes & 4 ? 'thud' : h]; e.style.opacity = h ? '1' : '0'; });
-  const bi = L.ents.findIndex((d) => ['gulpo', 'toaster', 'pin'].includes(d.k)), bs = bi >= 0 ? st.e[bi * N + S] : 0, bh = bs > 0 && bs !== 5 ? st.e[bi * N + HP] : -1;
-  put('boss', bh, () => { const e = ui.querySelector<HTMLElement>('.boss')!; e.hidden = bh < 0; if (bh >= 0) { const m = L.ents[bi].k === 'pin' ? 5 : 3; e.innerHTML = `<span class="d">${L.name}</span><div>${Array.from({ length: m }, (_, i) => `<i class="${i < bh ? '' : 'off'}"></i>`).join('')}</div>`; } snd.tension(bh >= 0); });
+  const bi = L.ents.findIndex((d) => d.k in BOSSES), bs = bi >= 0 ? st.e[bi * N + S] : 0, bh = bs > 0 && bs !== 5 ? st.e[bi * N + HP] : -1;
+  put('boss', bh, () => { const e = ui.querySelector<HTMLElement>('.boss')!; e.hidden = bh < 0; if (bh >= 0) { const m = BOSSES[L.ents[bi].k]!.hp; e.innerHTML = `<span class="d">${L.name}</span><div>${Array.from({ length: m }, (_, i) => `<i class="${i < bh ? '' : 'off'}"></i>`).join('')}</div>`; } snd.tension(bh >= 0); });
 }
 function toastMsg(t: string) { ui.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast d hud'; d.style.inset = '17% 0 auto'; d.textContent = t; ui.append(d); setTimeout(() => d.remove(), 2200); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; snd.pauseAudio(true); sheet(`<div class="panel s"><h2>Paused</h2><div class="row"><button class="b big" id="re" data-f>Keep going</button></div><div class="row"><button class="b" id="cp">Last flag</button><button class="b" id="ag">Restart</button><button class="b" id="qt">Quit</button></div></div>`); on('#re', resume); on('#cp', () => { resume(); sim.respawn(st); }); on('#ag', () => { resume(); start(level); }); on('#qt', () => { resume(); fade(() => openMap({ at: level })); }); }

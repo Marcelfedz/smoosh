@@ -8,12 +8,17 @@ import { prop } from './models.ts';
 export interface Look {
   sky: [number, number]; body: number; strata: number[]; top: number; topDark: number; box: number; box2: number; shelf: number; hills: [number, number, number];
   key: number; keyI: number; fill: [number, number, number]; exposure: number; bead: number; dress: [string, number][]; back: [string, number][];
+  /** What hangs from the studio ceiling, the big disc in the sky, a tiled wall behind it all, and the light a hero carries in the dark. */
+  hang?: { p: string; every: number; color?: number }; disc?: 'sun' | 'moon'; wall?: [number, number, string[]]; lamp?: number;
 }
 export const LOOKS: Look[] = [
-  { sky: [0x57c8ec, 0xd9f3e6], body: 0x9a5a38, strata: [0xc27a4a, 0x7d452b, 0xe0a466], top: 0x7cbf52, topDark: 0x5da344, box: 0xe9a24f, box2: 0xd4803a, shelf: 0xf4c95d, hills: [0x74b765, 0x62ab8e, 0x86c4c0], key: 0xfff0d6, keyI: 3.3, fill: [0xbfe8ff, 0x9a7a4a, 1.15], exposure: 1, bead: 0xffd23f, dress: [['flower', 0.5], ['bush', 0.24], ['tree', 0.26]], back: [['tree', 1.5], ['bush', 2]] },
-  { sky: [0x3fa9a5, 0xbfe6d2], body: 0xe8b56e, strata: [0xfff0d2, 0xd98f4a, 0xfff0d2], top: 0xff86a8, topDark: 0xf0608c, box: 0x8a4a2c, box2: 0x6b3520, shelf: 0xfff0d8, hills: [0xf6d9a8, 0xe59a7a, 0x6fc0b4], key: 0xffe6c0, keyI: 3.3, fill: [0xd8fff2, 0xc98a6a, 1.1], exposure: 1, bead: 0x59d0ff, dress: [['cherry', 0.35], ['candy', 0.35], ['cookie', 0.3]], back: [['jar', 1.5], ['mug', 1.4], ['spoon', 1.6]] },
-  { sky: [0x1a1b4b, 0x5a3f8f], body: 0x3b3478, strata: [0x524a9c, 0x2b2560, 0x6a5cc0], top: 0x8f7af0, topDark: 0x6a55cc, box: 0x2f8f9f, box2: 0x23707f, shelf: 0xffd76b, hills: [0x3f3a88, 0x34307a, 0x2a2866], key: 0xcfd8ff, keyI: 2.7, fill: [0x8f9cff, 0x5a3a80, 1.35], exposure: 1.1, bead: 0xffe27a, dress: [['shroom', 0.45], ['crystal', 0.4], ['flower', 0.15]], back: [['crystal', 2], ['shroom', 2.4]] },
-  { sky: [0x8f2f3f, 0xf7a55a], body: 0x4a2a3a, strata: [0x6b3a48, 0x38202c, 0x8a4a4a], top: 0xffb347, topDark: 0xe88a2a, box: 0x2f7f8f, box2: 0x245f70, shelf: 0xfff0d8, hills: [0xa8484a, 0x8a3a4a, 0xc9604a], key: 0xffd0a0, keyI: 3.4, fill: [0xffc0a0, 0x6a3050, 1.1], exposure: 1, bead: 0x7af0d0, dress: [['cookie', 0.35], ['candy', 0.3], ['cherry', 0.35]], back: [['spoon', 2], ['mug', 1.8], ['jar', 1.8]] },
+  { sky: [0x57c8ec, 0xd9f3e6], body: 0x9a5a38, strata: [0xc27a4a, 0x7d452b, 0xe0a466], top: 0x7cbf52, topDark: 0x5da344, box: 0xe9a24f, box2: 0xd4803a, shelf: 0xf4c95d, hills: [0x74b765, 0x62ab8e, 0x86c4c0], key: 0xfff0d6, keyI: 3.3, fill: [0xbfe8ff, 0x9a7a4a, 1.15], exposure: 1, bead: 0xffd23f, dress: [['flower', 0.5], ['bush', 0.24], ['tree', 0.26]], back: [['tree', 1.5], ['bush', 2]], hang: { p: 'cloud', every: 10 }, disc: 'sun' },
+  { sky: [0x3fa9a5, 0xbfe6d2], body: 0xe8b56e, strata: [0xfff0d2, 0xd98f4a, 0xfff0d2], top: 0xff86a8, topDark: 0xf0608c, box: 0x8a4a2c, box2: 0x6b3520, shelf: 0xfff0d8, hills: [0xf6d9a8, 0xe59a7a, 0x6fc0b4], key: 0xffe6c0, keyI: 3.3, fill: [0xd8fff2, 0xc98a6a, 1.1], exposure: 1, bead: 0x59d0ff, dress: [['cherry', 0.35], ['candy', 0.35], ['cookie', 0.3]], back: [['jar', 1.5], ['mug', 1.4], ['spoon', 1.6]], wall: [0x8fd4c6, 0xdff3e4, ['jar', 'mug', 'jar', 'cookie']] },
+  { sky: [0x1a1b4b, 0x5a3f8f], body: 0x3b3478, strata: [0x524a9c, 0x2b2560, 0x6a5cc0], top: 0x8f7af0, topDark: 0x6a55cc, box: 0x2f8f9f, box2: 0x23707f, shelf: 0xffd76b, hills: [0x3f3a88, 0x34307a, 0x2a2866], key: 0xcfd8ff, keyI: 2.7, fill: [0x8f9cff, 0x5a3a80, 1.35], exposure: 1.1, bead: 0xffe27a, dress: [['shroom', 0.45], ['crystal', 0.4], ['flower', 0.15]], back: [['crystal', 2], ['shroom', 2.4]], hang: { p: 'star', every: 3.2 }, disc: 'moon', lamp: 26 },
+  { sky: [0x8f2f3f, 0xf7a55a], body: 0x4a2a3a, strata: [0x6b3a48, 0x38202c, 0x8a4a4a], top: 0xffb347, topDark: 0xe88a2a, box: 0x2f7f8f, box2: 0x245f70, shelf: 0xfff0d8, hills: [0xa8484a, 0x8a3a4a, 0xc9604a], key: 0xffd0a0, keyI: 3.4, fill: [0xffc0a0, 0x6a3050, 1.1], exposure: 1, bead: 0x7af0d0, dress: [['cookie', 0.35], ['candy', 0.3], ['cherry', 0.35]], back: [['spoon', 2], ['mug', 1.8], ['jar', 1.8]], hang: { p: 'cloud', every: 10, color: 0xffd9a8 }, disc: 'sun' },
+  // Map 2: dunes in the morning, then inside the tomb.
+  { sky: [0x4fb4e0, 0xffe9c0], body: 0xd99a55, strata: [0xf0c988, 0xb8743a, 0xe8b468], top: 0xf4cf86, topDark: 0xe0b060, box: 0xd98a4e, box2: 0xc0703a, shelf: 0x4fb0a8, hills: [0xefc47a, 0xe6ae78, 0xd9a0a0], key: 0xfff0cc, keyI: 3.6, fill: [0xcfeaff, 0xd99a55, 1.1], exposure: 0.95, bead: 0x3fc4e8, dress: [['cactus', 0.4], ['rock', 0.25], ['bones', 0.12], ['palm', 0.23]], back: [['palm', 1.6], ['pyramid', 1], ['cactus', 1.9], ['obelisk', 1.5]], hang: { p: 'cloud', every: 17, color: 0xfff3dc }, disc: 'sun' },
+  { sky: [0x2a2348, 0x6a4a58], body: 0x7a5a58, strata: [0xa07a62, 0x5a4048, 0xc99a62], top: 0xc9a05e, topDark: 0xa88048, box: 0x3f7f98, box2: 0x2f6480, shelf: 0xffc95d, hills: [0x8a6458, 0x6e5058, 0x584458], key: 0xffd9a0, keyI: 2.6, fill: [0xb0a0e0, 0x8a5a40, 1.3], exposure: 1.12, bead: 0x5fe0d0, dress: [['urn', 0.42], ['torch', 0.3], ['bones', 0.16], ['rock', 0.12]], back: [['obelisk', 1.7], ['urn', 2.2], ['torch', 2]], wall: [0x6a5058, 0x7d6060, ['urn', 'bones', 'urn']], hang: { p: 'chain', every: 13 }, lamp: 22 },
 ];
 
 const FRONT = 1.15, BACK = -2.9;
@@ -111,13 +116,14 @@ export class World {
       }
     });
     // Hung from the studio ceiling.
-    const night = L.world === 2;
-    if (L.world !== 1) for (let x = -10; x < L.end + 20; x += night ? 3.2 : 10) place(night ? 'star' : 'cloud', x + r() * 4, base(x) + (night ? 5 + r() * 9 : 7.5 + r() * 5), -17 - r() * 9, night ? 0.6 + r() * 0.7 : 0.8 + r() * 0.6, 0, 'b', L.world === 3 ? 0xffd9a8 : undefined);
-    if (L.world === 1) { // kitchen: tiled wall and a shelf of jars
-      for (let x = -30; x < L.end + 30; x += 4.4) for (let q = 0; q < 6; q++) { const y = base(x) - 3 + q * 4.4; put(slab(x + 0.08, y + 0.08, 4.24, 4.24, -31, -30, 0.16, (Math.round(x / 4.4) + q) % 2 ? 0x8fd4c6 : 0xdff3e4, 0.05, q), x, 'b'); }
-      for (let x = -20; x < L.end + 20; x += 13) { const y = base(x + 5) + 8.4; put(slab(x, y, 9.5, 0.5, -28, -24, 0.18, 0xc98a4b, 0.05), x, 'b'); for (let q = 0; q < 4; q++) place(['jar', 'mug', 'jar', 'cookie'][(r() * 4) | 0], x + 1.3 + q * 2.3, y + 0.45, -26, 1.2 + r() * 0.3, (r() - 0.5) * 0.5, 'b'); }
+    const night = K.disc === 'moon', H = K.hang;
+    if (H) for (let x = -10; x < L.end + 20; x += H.every) place(H.p, x + r() * 4, base(x) + (night ? 5 + r() * 9 : 7.5 + r() * 5), -17 - r() * 9, night ? 0.6 + r() * 0.7 : 0.8 + r() * 0.6, 0, 'b', H.color);
+    if (K.wall) { // indoors: a tiled wall with shelves
+      const [t1, t2, things] = K.wall;
+      for (let x = -30; x < L.end + 30; x += 4.4) for (let q = 0; q < 6; q++) { const y = base(x) - 3 + q * 4.4; put(slab(x + 0.08, y + 0.08, 4.24, 4.24, -31, -30, 0.16, (Math.round(x / 4.4) + q) % 2 ? t1 : t2, 0.05, q), x, 'b'); }
+      for (let x = -20; x < L.end + 20; x += 13) { const y = base(x + 5) + 8.4; put(slab(x, y, 9.5, 0.5, -28, -24, 0.18, 0xc98a4b, 0.05), x, 'b'); for (let q = 0; q < 4; q++) place(things[(r() * things.length) | 0], x + 1.3 + q * 2.3, y + 0.45, -26, 1.2 + r() * 0.3, (r() - 0.5) * 0.5, 'b'); }
     }
-    for (let x = night ? 26 : 22; x < L.end + 30; x += 95) if (L.world !== 1) place(night ? 'moon' : 'sun', x, base(x) + 9.5, -30, night ? 1.2 : 1.1, 0, 'b', undefined);
+    for (let x = night ? 26 : 22; x < L.end + 30; x += 95) if (K.disc) place(night ? 'moon' : 'sun', x, base(x) + 9.5, -30, night ? 1.2 : 1.1, 0, 'b', undefined);
 
     const mat = clay({ vertexColors: true }), matB = clay({ vertexColors: true, scale: 0.13, bump: 0.55, glow: 0.1 });
     for (const [k, list] of this.bins) {

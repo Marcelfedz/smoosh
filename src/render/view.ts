@@ -1,6 +1,6 @@
 /** Draws a running simulation: figures posed on twos (12 a second) while the camera and positions stay smooth. */
 import * as THREE from 'three';
-import { A, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
+import { A, BOSSES, FOE_SIZE, HEROES, HP, N, S, Sim, T, VX, VY, X, Y, type Ent, type State } from '../sim/sim.ts';
 import { Bits } from './bits.ts';
 import { boil, boilStep, clay, rng, sculpt, tint } from './clay.ts';
 import { bubble, cheer, Eye, figure, hatMesh, hero, letters, mesh, prop, title, type Figure, type Rig } from './models.ts';
@@ -40,7 +40,7 @@ export class Stage {
     this.world?.dispose(); this.dyn.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.dyn.clear(); this.views = []; if (this.menu) this.menu.visible = false;
     this.sim = sim; this.world = new World(sim.L); this.scene.add(this.world.group);
     const K = this.world.look; this.sun.color.set(K.key); this.sun.intensity = K.keyI; this.hemi.color.set(K.fill[0]); this.hemi.groundColor.set(K.fill[1]); this.hemi.intensity = K.fill[2];
-    this.scene.background = new THREE.Color(K.sky[1]); this.lamp.intensity = sim.L.world === 2 ? 26 : 0;
+    this.scene.background = new THREE.Color(K.sky[1]); this.lamp.intensity = K.lamp ?? 0;
     this.beadIds = []; sim.L.ents.forEach((d, i) => { if (d.k === 'bead') this.beadIds.push(i); else this.make(d, i); });
     this.beads = new THREE.InstancedMesh(prop('bead'), clay({ vertexColors: true, color: K.bead, scale: 0.9, rough: 0.35, glow: 0.12 }), this.beadIds.length || 1); this.beads.castShadow = true; this.beads.frustumCulled = false; this.dyn.add(this.beads);
     this.bits.clear(); this.party = -1; this.results = false; this.banner.forEach((m) => this.scene.remove(m)); this.banner = []; this.rigs.forEach((g) => g.root.scale.setScalar(1)); this.snap(s);
@@ -75,6 +75,15 @@ export class Stage {
       case 'spikes': { const w = d.w ?? 1; for (let q = 0; q < Math.round(w / 0.5); q++) for (const z of [-0.6, 0.15]) { const m = add(prop('spike')); m.position.set(0.25 + q * 0.5, 0, z); m.rotation.z = Math.sin(q * 9 + z) * 0.12; } g.position.set(d.x, d.y, 0); break; }
       case 'burner': { add(prop('burner')); const f = add(prop('flame'), hot(1.3)); f.castShadow = false; f.position.y = 0.1; g.position.set(d.x, d.y, 0); up = (_e, _o, t) => { const k = Sim.burnerOn(d, t), st = Math.floor(t * 12); f.visible = k > 0; const h = k === 2 ? 1.45 + Math.sin(st * 2.1) * 0.15 : 0.22 + (st % 2) * 0.08; f.scale.set(k === 2 ? 1.05 + Math.sin(st * 1.7) * 0.08 : 0.5, h, 1); }; break; }
       case 'cutter': { const m = add(prop('cutter'), clay({ vertexColors: true, rough: 0.25 })); add(tint(new THREE.CylinderGeometry(0.035, 0.035, d.w ?? 3, 6).translate(0, (d.w ?? 3) / 2, 0), 0xfff0d8)); up = (_e, _o, t) => { const [x, y] = Sim.cutterPos(d, t); g.position.set(x, y, 0); g.rotation.z = Math.atan2(d.x - x, d.y - y) * -1; m.rotation.z = Math.sin(t * 2) * 0.2; }; wide = 8; break; }
+      case 'quick': { // rings that sink towards the middle
+        const w = d.w ?? 4, pale = new THREE.Color(K.top).lerp(new THREE.Color(0xffffff), 0.12).getHex(), rings: THREE.Mesh[] = []; add(slab(-0.1, -9, w + 0.2, 8.9, -2.7, 1.05, 0.16, K.body, 0.05, i)); add(slab(-0.1, -1.1, w + 0.2, 1.02, -2.8, 1.15, 0.14, pale, 0.04, i + 3)); g.position.set(d.x, d.y, 0);
+        for (let q = 0; q < 4; q++) { const m = add(tint(new THREE.TorusGeometry(1, 0.055, 6, 28).rotateX(Math.PI / 2), K.topDark)); m.castShadow = false; m.position.set(w / 2, -0.07, -0.7); rings.push(m); }
+        up = (e, o, t, s) => { void e; void o; const k = Math.floor(t * 12) / 12, on = s.p.on === i; rings.forEach((m, q) => { const u = 1 - ((k * (on ? 0.7 : 0.3) + q / 4) % 1); m.scale.set(Math.max(0.05, u * w * 0.44), 1, Math.max(0.05, u * 1.5)); m.position.y = -0.1 + u * 0.05; }); if (on && Math.floor(t * 12) % 3 === 0) this.bits.burst(s.p.x, d.y, 0.3, 1, [pale, K.topDark], 1.8, 0.08, d.y - 0.1); }; wide = w; break;
+      }
+      case 'wind': {
+        const n = 16, w = d.w ?? 10, h = d.h ?? 6, m = new THREE.InstancedMesh(tint(new THREE.SphereGeometry(0.5, 8, 6).scale(1.8, 0.09, 0.09), 0xffffff), clay({ vertexColors: true, color: new THREE.Color(K.top).lerp(new THREE.Color(0xffffff), 0.35), glow: 0.3, scale: 0.4 }), n); m.frustumCulled = false; g.add(m); let run = 0, last = 0;
+        up = (_e, _o, t) => { const k = Sim.gust(d, t), dt2 = Math.max(0, Math.min(0.1, t - last)); last = t; run += dt2 * d.dx! * 1.9 * (0.15 + k); for (let q = 0; q < n; q++) { const u = (((q * 0.618 + run / w) % 1) + 1) % 1, fade = Math.sin(u * Math.PI) * k * (0.6 + (q % 3) * 0.3); this.m4.compose(this.v.set(d.x + u * w, d.y + 0.4 + ((q * 0.37) % 1) * (h - 0.8) + Math.sin(u * 9 + q) * 0.15, -1.4 + (q % 4) * 0.8), this.q.identity(), this.sc.setScalar(Math.max(0.001, fade))); m.setMatrixAt(q, this.m4); } m.instanceMatrix.needsUpdate = true; }; wide = w + 4; break;
+      }
       case 'peg': { // swells when Noodle can catch it, and gives when caught
         const m = add(prop('peg')); let k = 0, w = 0, was = false; g.position.set(d.x, d.y, 0);
         up = (_e, _o, t, s) => { const p = s.p, on = p.swing === i, near = p.hero === 1 && p.on === -2 && p.last !== i && Math.hypot(p.x - d.x, p.y + 1.5 - d.y) < 5; k += ((near && !on ? 1 : 0) - k) * 0.15; if (on !== was) w = 1; was = on; w *= 0.93; const q = 1 + k * (0.18 + Math.sin(t * 11) * 0.07) + Math.sin(w * 22) * w * 0.16; m.scale.set(q, q, 1); g.position.y = d.y - (on ? 0.06 + Math.abs(p.angv) * 0.012 : 0); }; break;
@@ -106,8 +115,8 @@ export class Stage {
   }
 
   private creature(d: Ent, i: number, g: THREE.Group) {
-    const k = d.k === 'chaser' ? 'pin' : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
-    let puff = 0, yaw = 0, roll = 0, lastX = d.x;
+    const k = d.k === 'chaser' ? 'pin' : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab'][this.sim.L.world] ?? 'toast') : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
+    let trail: { x: number; y: number }[] = [], puff = 0, yaw = 0, roll = 0, lastX = d.x;
     const up: View['up'] = (e, o, t, s) => {
       const x = e[o + X], y = e[o + Y], st = e[o + S], k2 = e[o + T], alive = e[o + A] > 0, t12 = Math.floor(t * 12) / 12, p = s.p;
       g.visible = true; g.position.set(x, y, 0);
@@ -117,6 +126,9 @@ export class Stage {
         const want = (e[o + VX] < 0 ? -1 : 1) * 0.95; yaw += (want - yaw) * 0.15; f.root.rotation.y = yaw; let sq = 1;
         if (d.k === 'slug') sq = 1 + Math.sin(t12 * 9 + i) * 0.13; if (d.k === 'urchin') f.root.rotation.z = Math.sin(t12 * 7 + i) * 0.16;
         if (d.k === 'egg') sq = st === 0 ? (k2 > 0.6 ? 0.78 : 1 + Math.sin(k2 * 25) * 0.1 * Math.exp(-k2 * 6)) : 1 + Math.min(0.25, Math.abs(e[o + VY]) * 0.02);
+        if (d.k === 'scorpion') { const tl = f.parts.tail, w2 = st === 1 ? -0.55 - Math.sin(t * 50) * 0.06 : st === 2 ? 1.05 : st === 3 ? 0.75 : Math.sin(t12 * 6) * 0.1; tl.rotation.x += (w2 - tl.rotation.x) * 0.35; sq = st === 1 ? 0.88 : 1 + Math.sin(t12 * 12) * 0.05; }
+        if (d.k === 'tumble') { f.parts.ball.rotation.z = -x * 1.7; f.root.rotation.y = 0; sq = 1 + Math.max(-0.2, Math.min(0.15, e[o + VY] * 0.02)); }
+        if (d.k === 'vulture') { const w = st === 1 && k2 < 0.7 ? 0.35 : Math.sin(t12 * (st === 1 ? 20 : 8)) * 0.55; f.parts['wing1'].rotation.z = w; f.parts['wing-1'].rotation.z = -w; g.rotation.z = st === 1 ? Math.cos(Math.min(1, k2 / 1.55) * Math.PI) * -0.55 * Math.sign(e[o + VX] || 1) : 0; }
         if (d.k === 'buzz' || d.k === 'moth') { const w = Math.sin(t12 * (d.k === 'buzz' ? 40 : 16)) * 0.7; f.parts['wing1'].rotation.set(0, -w * 0.5, w); f.parts['wing-1'].rotation.set(0, w * 0.5, -w); }
         g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); return;
       }
@@ -132,6 +144,19 @@ export class Stage {
           let sq = 1 + Math.sin(t12 * 6) * 0.02; const L = f.parts.lever; L.position.y = st === 2 ? 1.0 : st === 3 ? 2.0 : 1.7 - Math.min(0.7, k2 * 0.5);
           if (st === 2) sq = 1 + Math.exp(-k2 * 12) * 0.12; if (st === 3) { g.rotation.z = Math.sin(t12 * 11) * 0.05; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } else g.rotation.z = 0; if (st === 4) sq = 0.6 + Math.min(0.4, k2 * 0.7);
           if (st === 5) { sq = Math.max(0.06, 1 - k2 / 1.4); if (k2 > 2.2) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
+        }
+        case 'worm': { // the body follows the path the head has taken
+          const under = st === 7 || st === 8, HD = f.parts.head, F = this.sim.groundTop(x); f.parts.mound.visible = under; f.parts.mound.scale.set(1 + Math.sin(t * 30) * 0.05, st === 8 ? 1.3 + Math.sin(t * 60) * 0.2 : 0.8 + Math.sin(t12 * 14) * 0.15, 1); HD.visible = !under && !(st === 5 && k2 > 2.2);
+          if (!trail.length || Math.abs(trail[0].x - x) + Math.abs(trail[0].y - y) > 5) trail = Array.from({ length: 40 }, () => ({ x, y: y - 2 })); if (Math.hypot(trail[0].x - x, trail[0].y - y) > 0.12) { trail.unshift({ x, y }); trail.length = 40; }
+          if (st !== 6) for (const q of trail) q.y = Math.max(F - 0.35, q.y - 0.16); let sq = 1; if (st === 3) { HD.rotation.z = Math.sin(t12 * 6) * 0.2; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } else HD.rotation.z = st === 6 ? Math.max(-0.7, Math.min(0.7, e[o + VX] * -0.05)) : 0; if (st === 4) sq = 0.5 + Math.min(0.5, k2 * 0.7); if (st === 5) sq = Math.max(0.05, 1 - k2 / 1.4);
+          const want = (e[o + VX] < 0 ? -1 : 1) * 0.7; yaw += (want - yaw) * 0.1; HD.rotation.y = yaw; HD.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); HD.position.y = 0.85 * sq;
+          for (let q = 0; q < 6; q++) { const m = f.parts[`seg${q}`], pt = trail[Math.min(39, 5 + q * 6)]; m.visible = HD.visible && pt.y > F - 1.8 && st !== 5; m.position.set(pt.x - x, pt.y - y + 0.75 - q * 0.05, -0.12 * q); } if (st === 7 && Math.floor(t * 12) !== puff) { puff = Math.floor(t * 12); this.burst(x, y + 0.3, 2, [0xf0cf8a, 0xe0b468], 3.5, 0.12); } break;
+        }
+        case 'sphinx': {
+          const want = (p.x < x ? -1 : 1) * 0.8; yaw += (want - yaw) * 0.08; f.root.rotation.y = yaw; let sq = 1 + Math.sin(t12 * 3) * 0.015; g.rotation.z = 0;
+          if (st === 1) sq = 1 - Math.min(0.14, k2 * 0.18); if (st === 2) g.rotation.z = -0.07 * Math.sign(e[o + VX]) + Math.sin(t12 * 22) * 0.04; if (st === 9) sq = 1 + Math.exp(-k2 * 10) * 0.12; if (st === 6) sq = 1 + Math.min(0.16, Math.abs(e[o + VY]) * 0.01);
+          if (st === 3) { g.rotation.z = Math.sin(t12 * 6) * 0.06; f.parts.nemes.position.y = Math.abs(Math.sin(t12 * 7)) * 0.12; f.eyes.forEach((q, j) => q.look(Math.cos(t12 * 9 + j * 2), Math.sin(t12 * 9 + j * 2))); } else f.parts.nemes.position.y = 0;
+          if (st === 4) sq = 0.55 + Math.min(0.45, k2 * 0.7); if (st === 5) { sq = Math.max(0.05, 1 - k2 / 1.6); if (k2 > 2.4) g.visible = false; } g.scale.set(1 / Math.sqrt(sq), sq, 1 / Math.sqrt(sq)); break;
         }
         case 'toast': case 'wave': g.visible = alive; g.rotation.z = d.k === 'toast' ? t12 * 7 + i : 0; if (d.k === 'wave') { g.scale.set(e[o + VX] < 0 ? -1 : 1, 0.8 + Math.sin(t12 * 20) * 0.2, 1); } break;
         case 'pin': case 'chaser': {
@@ -161,7 +186,7 @@ export class Stage {
       case 'land': this.sqv -= Math.min(9, e.v * 0.45); if (e.v > 9) this.burst(e.x, e.y + 0.1, 5, dust, 3, 0.09); break;
       case 'pound': this.sqv -= 11; this.shake = 0.45; this.burst(e.x, e.y + 0.1, 20, [...dust, 0x7a4fd0], 8, 0.14); break;
       case 'morph': this.burst(e.x, e.y + 0.6, 14, [me, C[(e.v + 1) % 3], C[(e.v + 2) % 3]], 5, 0.13); this.sq = -0.5; this.sqv = 8; break;
-      case 'squash': { const c: Record<string, number[]> = { slug: [0xff6fa5, 0x8f4fd6], egg: [0xfff0d8, 0xffb81c], buzz: [0xffc531, 0x2a1a24], urchin: [0x3a2b52, 0xe5342b], moth: [0x8c78c4, 0xffd76b] }; this.burst(e.x, e.y + 0.3, 12, c[this.sim.L.ents[e.v].k], 5.5, 0.12); this.shake = Math.max(this.shake, 0.12); break; }
+      case 'squash': { const c: Record<string, number[]> = { slug: [0xff6fa5, 0x8f4fd6], egg: [0xfff0d8, 0xffb81c], buzz: [0xffc531, 0x2a1a24], urchin: [0x3a2b52, 0xe5342b], moth: [0x8c78c4, 0xffd76b], scorpion: [0x2f8f8a, 0xe5342b], tumble: [0xb98a4a, 0x8f6a34], vulture: [0x6a4a6a, 0xf29a9a] }; this.burst(e.x, e.y + 0.3, 12, c[this.sim.L.ents[e.v].k], 5.5, 0.12); this.shake = Math.max(this.shake, 0.12); break; }
       case 'smash': this.burst(e.x, e.y, 24, [0xe8d2b0, 0xc9a77a, 0x9a7a5a], 8, 0.2); this.shake = 0.3; break;
       case 'bead': this.burst(e.x, e.y, 3, [K.bead], 2.4, 0.06); break;
       case 'eye': this.burst(e.x, e.y, 26, [0xffffff, 0xff4f8b, 0x59d0ff, 0xffd23f], 7, 0.11); break;
@@ -179,6 +204,9 @@ export class Stage {
       case 'crash': case 'slam': this.shake = 0.7; this.burst(e.x, e.y + 0.2, 24, dust, 9, 0.16); break;
       case 'bosshit': this.shake = 0.5; this.burst(e.x, e.y, 30, [0xffd23f, 0xff4f8b, 0xffffff], 9, 0.15); break;
       case 'bossdead': this.shake = 0.9; this.burst(e.x, e.y, 120, [0x3fae5a, 0xe8473f, 0xe0a05a, 0xffd23f], 13, 0.22); break;
+      case 'gulp': this.burst(e.x, e.y, 16, dust, 6, 0.14); break;
+      case 'burst': this.shake = 0.6; this.burst(e.x, e.y + 0.2, 40, dust, 11, 0.2); break;
+      case 'rumble': this.shake = 0.35; this.burst(e.x, e.y + 0.2, 12, dust, 6, 0.13); break;
       case 'crumb': this.burst(e.x, e.y + 0.2, 10, [0xc9803a, 0xffdf9e], 5, 0.12); break;
       case 'stab': this.shake = Math.max(this.shake, 0.18); this.burst(e.x, e.y + 0.1, 7, dust, 4, 0.1); break;
     }
@@ -193,7 +221,7 @@ export class Stage {
 
     // Camera: look ahead, settle on the ground, frame the arena in a boss fight.
     let tx = x + p.face * 1.3 + p.vx * 0.22, ty = y + 1.75, tz = 17;
-    const boss = this.views.find((v) => ['gulpo', 'toaster', 'pin'].includes(v.d.k) && s.e[v.i * N + S] > 0 && s.e[v.i * N + S] !== 5);
+    const boss = this.views.find((v) => v.d.k in BOSSES && s.e[v.i * N + S] > 0 && s.e[v.i * N + S] !== 5);
     if (boss) { tx = (boss.d.a! + boss.d.b!) / 2 * 0.65 + x * 0.35; ty = boss.d.y + 4; tz = 24.5; }
     // Hold still on the peg: following the swing would make the whole world sway.
     if (p.swing >= 0) { const d = L.ents[p.swing]; tx = d.x + p.face * 2; ty = d.y - 1.5; }
