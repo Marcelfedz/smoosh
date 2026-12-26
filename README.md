@@ -12,7 +12,7 @@ A claymation platformer for the browser. You are one lump of plasticine that can
 ## Heroes
 
 - **Bop** jumps twice and fits through low gaps.
-- **Noodle** jumps high, floats, rides steam and swings from pink pegs.
+- **Noodle** jumps high, floats, rides steam and slings itself from pink pegs: hold jump to hang, let go to fly along the dots.
 - **Thud** smashes cracked clay, slams the floor and is heavy enough for the purple buttons.
 
 A road joins the ten levels: finish one and the next padlock bursts open.
@@ -60,5 +60,6 @@ There are no image, model or sound files. Figures are sculpted from distance fie
 
 - `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
 - `node scripts/powers.mjs` checks the rules of the powers.
+- `node scripts/pegs.mjs` crosses every stretch of pegs with sloppy timing, `node scripts/chase.mjs` checks the giant pin.
 - `node scripts/play.mjs --keys` plays with a real keyboard in Chrome.
 - `node scripts/play.mjs --routes` replays the explorer's runs in the built game. Run `npm test` first.

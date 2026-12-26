@@ -53,6 +53,12 @@ if (args.finish) { // --finish=level:0.3,1.2,...  stills of the celebration, sec
   await page.waitForFunction(() => window.__smoosh.state().done > 0); const t0 = Date.now(); await page.keyboard.up('KeyD');
   for (const t of ts.split(',').map(Number)) { await page.waitForTimeout(Math.max(0, t * 1000 - (Date.now() - t0))); const d = (await state()).done; await page.screenshot({ path: `shots/finish-${t}.png` }); console.log('still', t, 'done', d.toFixed(2)); }
 }
+if (args.pegs) { // real keys, real time: the two pegs of level 9, holding Space to hang and letting go to fly
+  const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad = true; }, on = (v) => page.waitForFunction((v) => { let r; window.__smoosh.poke((s) => { r = s.p.swing >= 0; }); return r === v; }, v, { timeout: 4000 }).then(() => true, () => false);
+  await page.evaluate(() => window.__smoosh.start(8)); await page.waitForTimeout(900); await page.evaluate(() => { window.__smoosh.poke((s) => { s.heroes = 7; Object.assign(s.p, { hero: 1, x: 96, y: 2.6, vx: 0, vy: 0 }); }); window.__smoosh.snap(); }); await page.waitForTimeout(500);
+  await page.keyboard.down('KeyD'); await page.waitForFunction(() => window.__smoosh.state().x > 98.6); await page.keyboard.down('Space'); ok('holding Space catches the first peg', await on(true)); await page.waitForTimeout(700); await page.screenshot({ path: 'shots/peg-hang.png' });
+  await page.keyboard.up('Space'); ok('letting go shoots off', await on(false)); await page.waitForTimeout(130); await page.screenshot({ path: 'shots/peg-fly.png' }); await page.keyboard.down('Space'); ok('and the second peg is caught', await on(true)); await page.waitForTimeout(400); await page.keyboard.up('Space'); await page.waitForTimeout(1500); await page.keyboard.up('KeyD'); const q = await state(); ok(`lands on the far side (x ${q.x.toFixed(0)}, falls ${q.falls})`, q.x > 114.5 && !q.falls);
+}
 if (args.routes) for (let l = 0; l < 10; l++) { // the solver's run, inside the shipped build
   await page.evaluate(([l, r]) => { window.__smoosh.manual(true); window.__smoosh.start(l, r); }, [l, route(l)]); await page.waitForTimeout(500);
   await page.evaluate((x) => window.__smoosh.run(x), route(l).reduce((a, m) => a + m[4], 0) / 60 + 1); const q = await state(); if (!q.done) bad = true; console.log(q.done ? 'ok  ' : 'FAIL', `level ${l + 1} finished in the browser, ${q.t.toFixed(0)} s, ${q.beads} beads`);
