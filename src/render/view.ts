@@ -37,7 +37,7 @@ export class Stage {
   hat(i: number) { if (i === this.hatId) return; this.hatId = i; for (const g of this.rigs) { g.hat.clear(); if (i) g.hat.add(hatMesh(i)); } }
 
   load(sim: Sim, s: State) {
-    this.world?.dispose(); this.dyn.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.dyn.clear(); this.views = []; this.menu = null;
+    this.world?.dispose(); this.dyn.traverse((o) => { if (o instanceof THREE.InstancedMesh) o.dispose(); }); this.dyn.clear(); this.views = []; if (this.menu) this.menu.visible = false;
     this.sim = sim; this.world = new World(sim.L); this.scene.add(this.world.group);
     const K = this.world.look; this.sun.color.set(K.key); this.sun.intensity = K.keyI; this.hemi.color.set(K.fill[0]); this.hemi.groundColor.set(K.fill[1]); this.hemi.intensity = K.fill[2];
     this.scene.background = new THREE.Color(K.sky[1]); this.lamp.intensity = sim.L.world === 2 ? 26 : 0;

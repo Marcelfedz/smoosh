@@ -65,7 +65,7 @@ if (args.fps) for (const l of String(args.fps).split(',').map(Number)) {
 if (args.keys) {
   const ok = (n, c) => { console.log(c ? 'ok  ' : 'FAIL', n); if (!c) bad = true; };
   await page.evaluate(() => localStorage.clear()); await page.goto(`${url}?bot&mute`); await page.waitForFunction(() => window.__smoosh); // a new player, nothing unlocked
-  await page.click('#go'); await page.waitForTimeout(900); let a = await state(); ok('level 1 starts', a.mode === 'play' && a.level === 0);
+  await page.click('#go'); await page.waitForTimeout(900); let a = await state(); ok('level 1 starts', a.mode === 'play' && a.level === 0); ok('the front page title does not stay in the level', await page.evaluate(() => { let n = 0; window.__smoosh.stage.scene.traverseVisible((o) => { if (o.name === 'title') n++; }); return n === 0; }));
   await page.keyboard.down('KeyD'); await page.waitForTimeout(900); let b = await state(); ok('D runs right', b.x > a.x + 3);
   await page.keyboard.down('Space'); await page.waitForTimeout(180); const c = await state(); ok('Space jumps', c.y > b.y + 0.6); await page.keyboard.up('Space'); await page.keyboard.up('KeyD');
   await page.keyboard.press('Digit2'); await page.waitForTimeout(150); ok('Noodle is locked at first', (await state()).hero === 0);
