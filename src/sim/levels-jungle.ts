@@ -84,7 +84,7 @@ function toad(): Level {
   o = b.g(13, 0, 0.6, 0); b.check(o, 2); b.add('frog', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8 }).add('frog', o.x + 10, o.y, { a: o.x + 8.4, b: o.x + 12.4 });
   b.crocs(3, 3.8, 4); b.shelf(b.x - 7, b.y + 4.4, 2.4); b.add('monkey', b.x - 5.8, b.y + 4.4, { h: 1 });
   o = b.g(12); b.check(o, 2); b.cracked(o.x + 5, o.y, 1.4, 8); b.eye(o.x + 8.4, o.y + 0.8, 0); b.add('snapper', o.x + 10, o.y);
-  g = b.water(19, [6.6, 12.4]); b.add('peg', g.x + 4.4, g.y + 4.4).add('peg', g.x + 9.6, g.y + 4.6).add('peg', g.x + 14.8, g.y + 4.4); b.eye(g.x + 9.6, g.y + 8, 1);
+  g = b.water(19, [6.6, 12.4]); b.add('peg', g.x + 4.4, g.y + 4.4).add('peg', g.x + 9.6, g.y + 4.6).add('peg', g.x + 14.8, g.y + 4.4); b.eye(g.x + 11.2, g.y + 5.9, 1);
   o = b.g(13); b.check(o, 2); b.tunnel(o.x + 4, o.y, 6, 6); 
   b.up(3.2); o = b.g(9, 0, 0.4, 0); b.add('monkey', o.x + 7.4, o.y, { h: 1 }); b.box(o.x + 3.4, o.y, 1.4, 1.5);
   g = b.gap(8, -3); b.mover(g.x + 0.8, g.y - 0.6, 2.4, 3.6, -1, 3.8); b.eye(g.x + 4, g.y + 4.6, 2);
@@ -103,7 +103,7 @@ function ruins(): Level {
   b.up(-3); o = b.g(15); b.tunnel(o.x + 4, o.y, 7, 4); b.eye(o.x + 8, o.y + 6.2, 0); b.add('urchin', o.x + 12.6, o.y, { a: o.x + 11.8, b: o.x + 14 });
   g = b.gap(7, 5); b.add('steam', g.x + 3.5, g.y - 6, { w: 3.6, h: 12.5 }); b.col(g.x + 3.5, g.y, 5);
   o = b.g(9); b.check(o, 2); b.shelf(o.x + 4, o.y + 3.4, 2.4); b.add('monkey', o.x + 5.2, o.y + 3.4, { h: 1 });
-  g = b.water(11, [5.5], 0); b.add('seesaw', g.x + 5.5, g.y - 0.1, { w: 7 }); b.eye(g.x + 5.5, g.y + 6, 1);
+  g = b.water(11, [5.5], 0); b.add('seesaw', g.x + 5.5, g.y - 0.1, { w: 7 }); b.eye(g.x + 5.5, g.y + 4.8, 1);
   o = b.g(13); b.check(o, 2); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 8, o.y, true); b.add('fork', o.x + 5, o.y + 6); b.add('frog', o.x + 9, o.y, { a: o.x + 7, b: o.x + 11 });
   b.pegs(3, 5.4, 0, 0.2); b.eye(b.x - 9.4, b.y - 1.8, 2); b.shelf(b.x - 10.6, b.y - 2.6, 2.4);
   b.g(18);
@@ -136,7 +136,7 @@ function falls(): Level {
   b.up(-6); o = b.g(17); b.check(o, 3); b.cracked(o.x + 6, o.y, 1.4, 8); b.tunnel(o.x + 9.4, o.y, 5, 9);
   g = b.gap(8, 6); b.add('steam', g.x + 4, g.y - 6, { w: 3.6, h: 13.5 }); b.col(g.x + 4, g.y + 0.5, 5); b.add('cutter', g.x + 4, g.y + 9.6, { w: 3, a: 1, per: 3 });
   o = b.g(10); b.check(o, 2); b.add('monkey', o.x + 8, o.y, { h: 1 }); b.shelf(o.x + 3, o.y + 4.2, 2.6); b.eye(o.x + 4.3, o.y + 7.4, 0);
-  g = b.water(20, [7, 13.4]); b.add('peg', g.x + 4.4, g.y + 4.3).add('peg', g.x + 10, g.y + 4.7).add('peg', g.x + 15.6, g.y + 4.3); b.eye(g.x + 10, g.y + 8.2, 1);
+  g = b.water(20, [7, 13.4]); b.add('peg', g.x + 4.4, g.y + 4.3).add('peg', g.x + 10, g.y + 4.7).add('peg', g.x + 15.6, g.y + 4.3); b.eye(g.x + 11.6, g.y + 6, 1);
   o = b.g(14); b.check(o, 2); b.box(o.x + 4, o.y + 4.6, 6, 0.8); b.add('steam', o.x + 12, o.y, { w: 2.8, h: 8 }); b.gate(o.e - 1, o.y, 11, 1, o.x + 6, o.y + 5.4, true); b.add('snapper', o.x + 7, o.y);
   b.crocs(2, 3.6, 3.8); o = b.g(5); b.add('burner', o.x + 2.6, o.y, { per: 2.4, on: 1.1 }); b.crocs(2, 3.6, 3.8);
   o = b.g(9); b.check(o, 2); b.power(o.x + 4, o.y, 'springs'); b.shelf(o.x + 5.4, o.y + 6.6, 2.6); b.eye(o.x + 6.7, o.y + 7.4, 2);
