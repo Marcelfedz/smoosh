@@ -155,7 +155,8 @@ export class Stage {
     for (const e of ev) switch (e.k) {
       case 'grab': this.sqv += 7; this.burst(e.x, e.y, 5, [0xff4f8b, 0xffd76b], 2.6, 0.07); break;
       case 'hoist': this.sqv += 6; this.burst(e.x, e.y, 4, dust, 2, 0.07); break;
-      case 'fling': this.sqv += 8; this.burst(e.x, e.y + 1.4, 8, [0x59c43b, 0xb9ec7a], 4, 0.09); break;
+      case 'sling': this.sqv -= 6; break;
+      case 'fling': this.sqv += 11; this.shake = Math.max(this.shake, 0.14); this.burst(e.x, e.y + 1.4, 8, [0x59c43b, 0xb9ec7a], 4, 0.09); break;
       case 'jump': case 'djump': this.sqv += 5; if (e.k === 'djump') this.burst(e.x, e.y, s.p.springs > 0 ? 12 : 6, s.p.springs > 0 ? [0xff4f8b, 0xc4d0de] : [me, 0xfff0d8], 3.4, 0.09); else this.burst(e.x, e.y, 3, dust, 2, 0.08); break;
       case 'land': this.sqv -= Math.min(9, e.v * 0.45); if (e.v > 9) this.burst(e.x, e.y + 0.1, 5, dust, 3, 0.09); break;
       case 'pound': this.sqv -= 11; this.shake = 0.45; this.burst(e.x, e.y + 0.1, 20, [...dust, 0x7a4fd0], 8, 0.14); break;
@@ -222,7 +223,7 @@ export class Stage {
 
   private hero(s: State, x: number, y: number, newPose: boolean, dt: number) {
     const p = s.p, ground = p.on !== -2;
-    this.rigs.forEach((g, i) => { g.root.visible = i === p.hero && p.dead <= 0 && !(p.inv > 0 && p.inv < 1.45 && Math.floor(s.t * 16) % 2 === 0 && !s.done); });
+    this.rigs.forEach((g, i) => { g.root.visible = i === p.hero && p.dead <= 0 && !(p.inv > 0 && p.inv < 1.45 && Math.floor(s.t * 20) % 4 === 0 && !s.done); });
     const g = this.rigs[p.hero], k = p.hero;
     // A damped spring for squash and stretch.
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq += this.sqv * dt; this.sq = Math.max(-0.6, Math.min(0.45, this.sq));
@@ -286,6 +287,16 @@ export class Stage {
     this.party = t;
   }
 
+  private dots: THREE.InstancedMesh | null = null; private dotK = 0;
+  /** While hanging, a string of clay dots shows where letting go would send Noodle. */
+  private preview(s: State, on: boolean) {
+    const p = s.p, n = 9; if (!this.dots) { this.dots = new THREE.InstancedMesh(tint(new THREE.SphereGeometry(0.13, 10, 8), 0xffffff), clay({ vertexColors: true, color: 0xfff3dc, glow: 0.35, scale: 0.8 }), n); this.dots.frustumCulled = false; this.scene.add(this.dots); }
+    this.dotK += ((on && !p.sling ? 1 : 0) - this.dotK) * 0.25; this.dots.visible = this.dotK > 0.03; if (!on || !this.dots.visible) return;
+    const d = this.sim.L.ents[p.swing], [vx, vy, T] = this.sim.aim(p.swing, p.face), up = vy / 42, run = (this.tick % 6) / 6;
+    for (let i = 0; i < n; i++) { const t = ((i + 0.7 + run) / (n + 0.4)) * T, f = Math.max(0, t - up), y = d.y - 0.75 + (t < up ? vy * t - 21 * t * t : (vy * vy) / 84 - 26 * f * f), k = this.dotK * (1.1 - (i / n) * 0.45); this.m4.compose(this.v.set(d.x + vx * t, y, 0.1), this.q.identity(), this.sc.setScalar(k)); this.dots.setMatrixAt(i, this.m4); }
+    this.dots.instanceMatrix.needsUpdate = true;
+  }
+
   /**
    * Body and elastic arms on a peg. This runs on every frame, not on twos: arms are tied to a fixed point and any lag shows.
    * The body turns around the hands and eases in and out of the turn, so catching and letting go never pop.
@@ -295,7 +306,9 @@ export class Stage {
     if (on) { const d = this.sim.L.ents[p.swing]; this.peg.set(d.x, d.y, 0.32); this.hangA = Math.atan2(x - d.x, d.y - y - H); }
     this.hang += ((on ? 1 : 0) - this.hang) * (1 - Math.exp(-dt * (on ? 14 : 11))); this.reach = Math.max(0, Math.min(1, this.reach + (on ? dt / 0.07 : -dt / 0.11)));
     if (p.hero !== 1 || p.dead > 0) { this.hang = 0; this.reach = 0; }
-    const a = this.hangA * this.hang, h = p.hero === 1 ? H : 0; g.root.rotation.z = a; g.root.position.set(x + Math.sin(a) * h, y + (1 - Math.cos(a)) * h, 0);
+    // A thrown Noodle turns one somersault around his middle.
+    const turn = p.hero === 1 && p.ball > 0 && !on ? -p.face * Math.PI * 2 * Math.min(1, (0.75 - p.ball) / 0.5) : 0, a = this.hangA * this.hang + (Math.abs(turn) >= 6.28 ? 0 : turn), h = p.hero === 1 ? H * (0.5 + 0.5 * this.hang) : 0; g.root.rotation.z = a; g.root.position.set(x + Math.sin(a) * h, y + (1 - Math.cos(a)) * h, 0);
+    this.preview(s, on);
     const show = this.reach > 0 && noodle.root.visible; noodle.hands.forEach((q) => (q.visible = !show)); noodle.arm!.forEach((q) => (q.visible = show)); noodle.fist!.forEach((q) => (q.visible = show));
     if (!show) return;
     const c = Math.cos(a), sn = Math.sin(a), rx = g.root.position.x, ry = g.root.position.y, sh = 0.98 * g.body.scale.y + g.body.position.y;

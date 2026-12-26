@@ -16,7 +16,7 @@ const COLORS = ['var(--orange)', 'var(--green)', 'var(--violet)'], NAMES = ['Bop
 const HINTS: Record<string, string> = {
   move: '<kbd>A</kbd> <kbd>D</kbd> or the arrows to run', jump: '<kbd>Space</kbd> to jump. Hold it to jump higher', double: 'Bop can jump twice: press <kbd>Space</kbd> again in the air',
   tunnel: 'Bop fits through low gaps. The others do not', mushroom: 'Land on a mushroom to fly', noodle: 'You can be Noodle now. Press <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> to change shape',
-  glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Press <kbd>Space</kbd> again to fly off', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
+  glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Hold <kbd>Space</kbd> to hang, let go to shoot off along the dots', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
   thud: 'Thud is heavy. Run into cracked clay to smash it', pound: 'In the air, <kbd>S</kbd> slams down and breaks cracked floors', heavy: 'Only Thud is heavy enough for the purple button',
   shield: 'Grab the shield: it takes one hit for you',
   springs: 'Springs! For 12 seconds everyone can jump three times: keep pressing <kbd>Space</kbd>',
@@ -185,7 +185,7 @@ function step() {
   read(); prev = { x: st.p.x, y: st.p.y }; sim.step(st, inp);
   if (!sim.ev.length) return;
   for (const e of sim.ev) {
-    if (e.k !== 'goal') snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
+    if (e.k !== 'goal') snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'fling') slow = Math.max(slow, 0.03); if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
     if (e.k === 'shieldpop') slow = 0.08; if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'plunge') { snd.tension(false); toastMsg('It fell in!'); } if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
     if (e.k === 'respawn' && sim.L.ents.some((d) => d.k === 'chaser')) snd.tension(false);
   }
