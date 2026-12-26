@@ -62,6 +62,8 @@ export class B {
   /** A wall of cracked clay, stacked in 1.4-high blocks. */
   cracked(x: number, y: number, w: number, n: number) { for (let i = 0; i < n; i++) this.add('crack', x, y + i * 1.4, { w, h: 1.4 }); return this; }
   gate(x: number, y: number, h: number, id: number, bx: number, by: number, heavy = false) { return this.add('gate', x, y, { w: 1, h, id }).add('button', bx, by, { id, heavy }); }
+  /** A flat stretch of ground with ice on it, from dx to the end minus the same. */
+  rink(w: number, dx = 1.5) { const o = this.g(w); this.add('ice', o.x + dx, o.y, { w: w - dx * 2 }); return o; }
   /** Quicksand level with the ground on both sides. */
   quick(w: number) { const g = this.gap(w); this.add('quick', g.x, g.y, { w }); return g; }
   wind(x: number, y: number, w: number, h: number, dx: number, per = 0, on = 0, ph = 0) { return this.add('wind', x, y, per ? { w, h, dx, per, on, ph } : { w, h, dx }); }

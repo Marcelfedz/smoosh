@@ -124,7 +124,7 @@ export class Stage {
   }
 
   private creature(d: Ent, i: number, g: THREE.Group) {
-    const k = d.k === 'chaser' ? (this.sim.L.world === 5 ? 'boulder' : 'pin') : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab', 'banana', 'banana', 'shard', 'shard'][this.sim.L.world] ?? 'toast') : d.k === 'fork' && [8, 9].includes(this.sim.L.world) ? 'icicle' : d.k === 'wave' && [8, 9].includes(this.sim.L.world) ? 'roller' : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
+    const k = d.k === 'chaser' ? (({ 5: 'boulder', 8: 'avalanche' } as Record<number, string>)[this.sim.L.world] ?? 'pin') : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab', 'banana', 'banana', 'shard', 'shard'][this.sim.L.world] ?? 'toast') : d.k === 'fork' && [8, 9].includes(this.sim.L.world) ? 'icicle' : d.k === 'wave' && [8, 9].includes(this.sim.L.world) ? 'roller' : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
     let trail: { x: number; y: number }[] = [], puff = 0, yaw = 0, roll = 0, lastX = d.x;
     const up: View['up'] = (e, o, t, s) => {
       const x = e[o + X], y = e[o + Y], st = e[o + S], k2 = e[o + T], alive = e[o + A] > 0, t12 = Math.floor(t * 12) / 12, p = s.p;
