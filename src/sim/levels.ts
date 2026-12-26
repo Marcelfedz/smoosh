@@ -1,49 +1,7 @@
-/**
- * Ten levels, written left to right with a cursor.
- * Reach, in units: Bop jumps 2.6 high and 5 across (4.6 / 8 with the double jump); Noodle 3.4 high and glides about 14;
- * Thud 1.8 high and 3 across, but breaks cracked clay and is the only one heavy enough for the big buttons.
- */
-import { POWERS, type Ent, type Kind, type Level } from './sim.ts';
-
-type At = { x: number; y: number; e: number }; // left edge, start height, right edge
-
-class B {
-  x = 0; y = 0;
-  L: Level;
-  gid = 0;
-  constructor(name: string, world: Level['world'], heroes: number[], par: number) {
-    this.L = { name, world, heroes, start: [3, 0], grounds: [], boxes: [], ents: [], end: 0, par };
-  }
-  /** Ground: width, then heights relative to the cursor, evenly spaced. */
-  g(w: number, ...rel: number[]): At {
-    const ys = rel.length ? rel.map((r) => this.y + r) : [this.y];
-    this.L.grounds.push({ x0: this.x, x1: this.x + w, ys });
-    const r = { x: this.x, y: this.y, e: this.x + w };
-    this.x += w; this.y = ys[ys.length - 1];
-    return r;
-  }
-  gap(w: number, dy = 0) { this.x += w; this.y += dy; return { x: this.x - w, y: this.y - dy, e: this.x }; }
-  up(dy: number) { this.y += dy; return this; }
-  add(k: Kind, x: number, y: number, o: Partial<Ent> = {}) { this.L.ents.push({ k, x, y, ...o }); return this; }
-  box(x: number, y: number, w: number, h: number) { this.L.boxes.push({ x, y, w, h }); return this; }
-  /** One-way shelf; y is the walking surface. */
-  shelf(x: number, y: number, w: number) { this.L.boxes.push({ x, y: y - 0.5, w, h: 0.5, one: true }); return this; }
-  beads(x: number, y: number, n: number, dx = 1, arc = 0) {
-    for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0; this.add('bead', x + i * dx, y + arc * 4 * u * (1 - u)); }
-    return this;
-  }
-  col(x: number, y: number, n: number) { for (let i = 0; i < n; i++) this.add('bead', x, y + i); return this; }
-  eye(x: number, y: number, id: number) { return this.add('eye', x, y, { id }); }
-  hint(x: number, y: number, text: string) { return this.add('hint', x, y, { text }); }
-  check(a: At, dx: number) { return this.add('check', a.x + dx, a.y); }
-  mover(x: number, y: number, w: number, dx: number, dy: number, per: number, ph = 0) { return this.add('mover', x, y, { w, dx, dy, per, ph }); }
-  /** A power floating over the ground; it comes back after a while. */
-  power(x: number, y: number, k: (typeof POWERS)[number], per = 20) { return this.add('power', x, y + 0.75, { n: POWERS.indexOf(k), per }); }
-  /** A wall of cracked clay, stacked in 1.4-high blocks. */
-  cracked(x: number, y: number, w: number, n: number) { for (let i = 0; i < n; i++) this.add('crack', x, y + i * 1.4, { w, h: 1.4 }); return this; }
-  gate(x: number, y: number, h: number, id: number, bx: number, by: number, heavy = false) { return this.add('gate', x, y, { w: 1, h, id }).add('button', bx, by, { id, heavy }); }
-  done(): Level { if (this.L.ents.some((e) => e.k === 'power' && e.n === 2)) for (let i = 0; i < 6; i++) this.add('pellet', 0, -50); const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
-}
+/** The first map: ten levels through the meadow, the kitchen, the moon and the workbench. The builder explains how far everyone jumps. */
+import { B, type At } from './builder.ts';
+import { SAND } from './levels-sand.ts';
+import type { Level } from './sim.ts';
 
 function first(): Level {
   const b = new B('First Squish', 0, [0], 55); let o: At;
@@ -275,4 +233,4 @@ function finale(): Level {
   return b.done();
 }
 
-export const LEVELS: Level[] = [first(), long(), gulpo(), counter(), steam(), toaster(), moon(), clock(), chase(), finale()];
+export const LEVELS: Level[] = [first(), long(), gulpo(), counter(), steam(), toaster(), moon(), clock(), chase(), finale(), ...SAND];

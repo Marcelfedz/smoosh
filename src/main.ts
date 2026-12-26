@@ -21,6 +21,8 @@ const HINTS: Record<string, string> = {
   shield: 'Grab the shield: it takes one hit for you',
   springs: 'Springs! For 12 seconds everyone can jump three times: keep pressing <kbd>Space</kbd>',
   pepper: 'Hot pepper! For 12 seconds, hold <kbd>F</kbd> to spit clay at your enemies',
+  quick: 'Quicksand! Keep jumping. Heavy heroes sink faster', scorpion: 'Tail up means it is about to strike. Jump on it when the tail is down', wind: 'The wind carries Noodle a long way: float with it', storm: 'Too strong for the light ones. Only Thud walks through a storm',
+  boulder: 'Something is rolling behind you. Run, and do not look back!', worm: 'Watch the moving sand and get away before it bursts out. Jump on it when it is dizzy', sphinx: 'Dodge the scarabs and jump the waves. When it gets dizzy, jump on its head',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
@@ -213,5 +215,5 @@ requestAnimationFrame((t) => { clock = t; frame(t); });
 // For scripts/play.mjs: load a level, replay a route the solver found, jump to a moment.
 Object.assign(window, { __smoosh: {
   start: (i: number, r?: number[][]) => { route = r ?? null; rk = rf = 0; start(i); }, state: () => ({ mode, level, t: st.t, x: st.p.x, y: st.p.y, hero: st.p.hero, hp: st.p.hp, eyes: st.eyes, beads: st.beads, falls: st.falls, done: st.done, chosen, busy: map?.busy ?? false, quality, info: { ...renderer.info.render } }),
-  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), maps: () => openMap(), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
+  manual: (m: boolean) => (manual = m), stage, one: (i: Input) => { prev = { x: st.p.x, y: st.p.y }; sim.step(st, i); sim.ev.length = 0; stage.frame(st, prev, 1, DT); }, run: (sec: number) => { for (let i = 0; i < sec * 60; i++) step(); for (let i = 0; i < 40; i++) stage.frame(st, st.p, 1, 0.05); }, poke: (f: (s: State, m: Sim) => void) => f(st, sim), snap: () => stage.snap(st), levels: LEVELS.length, maps: () => openMap(), pick: (x: number, y: number) => map?.pick(x, y) ?? -1, advance: (at: number) => openMap({ at, to: at + 1, unlock: true }), hats, save,
 } });

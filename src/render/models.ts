@@ -176,6 +176,12 @@ export function figure(k: string): Figure {
       for (const x of [-0.27, 0.27]) { const e = new Eye(0.2); e.position.set(x, 0.08, 1.06); face.add(e); eyes.push(e); }
       root.children.forEach((c) => (c.position.y = 1.2)); break;
     }
+    case 'boulder': { // the tomb's own hunter: a stone ball with a carved scowl
+      const S = 0xb09a86, D = 0x7d6a60, roll = new THREE.Group(), face = new THREE.Group(); root.add(roll, face); parts.roll = roll; parts.face = face; const r = rng(17);
+      roll.add(mesh(once('boulder.roll', () => sculpt([{ t: 'e', p: [0, 0, 0], r: 1.2, c: S }, ...Array.from({ length: 12 }, (_, i): Prim => { const a = r() * 6.28, y = r() * 1.6 - 0.8, q = Math.sqrt(Math.max(0, 1 - y * y)); return { t: 'e', p: [Math.cos(a) * q * 1.15, y * 1.15, Math.sin(a) * q * 1.15], r: 0.2 + r() * 0.18, c: i % 2 ? D : 0xc9b49c, k: 0.08 }; })], 0.09))));
+      face.add(mesh(once('boulder.face', () => sculpt([{ t: 'e', p: [0, 0, 0.98], r: [0.72, 0.68, 0.36], c: 0x5fb0a0 }, { t: 'b', p: [0, -0.32, 1.32], s: [0.34, 0.12, 0.12], r: 0.05, c: INK, k: 0.03, neg: true }, { t: 'c', a: [-0.52, 0.42, 1.18], b: [-0.12, 0.24, 1.32], r: 0.075, c: 0x2f6f68, k: 0.03 }, { t: 'c', a: [0.52, 0.42, 1.18], b: [0.12, 0.24, 1.32], r: 0.075, c: 0x2f6f68, k: 0.03 }], 0.055))));
+      for (const x of [-0.25, 0.25]) { const e = new Eye(0.17); e.position.set(x, 0.06, 1.26); face.add(e); eyes.push(e); } root.children.forEach((c) => (c.position.y = 1.2)); break;
+    }
     case 'wave': add('body', () => [{ t: 'e', p: [0, 0.2, 0], r: [0.4, 0.3, 1], c: 0xffc531 }, { t: 'e', p: [0.1, 0.5, 0], r: [0.2, 0.3, 0.8], c: 0xfff0b8, k: 0.15 }], 0.07); break;
   }
   return { root, eyes, parts };

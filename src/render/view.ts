@@ -76,12 +76,12 @@ export class Stage {
       case 'burner': { add(prop('burner')); const f = add(prop('flame'), hot(1.3)); f.castShadow = false; f.position.y = 0.1; g.position.set(d.x, d.y, 0); up = (_e, _o, t) => { const k = Sim.burnerOn(d, t), st = Math.floor(t * 12); f.visible = k > 0; const h = k === 2 ? 1.45 + Math.sin(st * 2.1) * 0.15 : 0.22 + (st % 2) * 0.08; f.scale.set(k === 2 ? 1.05 + Math.sin(st * 1.7) * 0.08 : 0.5, h, 1); }; break; }
       case 'cutter': { const m = add(prop('cutter'), clay({ vertexColors: true, rough: 0.25 })); add(tint(new THREE.CylinderGeometry(0.035, 0.035, d.w ?? 3, 6).translate(0, (d.w ?? 3) / 2, 0), 0xfff0d8)); up = (_e, _o, t) => { const [x, y] = Sim.cutterPos(d, t); g.position.set(x, y, 0); g.rotation.z = Math.atan2(d.x - x, d.y - y) * -1; m.rotation.z = Math.sin(t * 2) * 0.2; }; wide = 8; break; }
       case 'quick': { // rings that sink towards the middle
-        const w = d.w ?? 4, pale = new THREE.Color(K.top).lerp(new THREE.Color(0xffffff), 0.12).getHex(), rings: THREE.Mesh[] = []; add(slab(-0.1, -9, w + 0.2, 8.9, -2.7, 1.05, 0.16, K.body, 0.05, i)); add(slab(-0.1, -1.1, w + 0.2, 1.02, -2.8, 1.15, 0.14, pale, 0.04, i + 3)); g.position.set(d.x, d.y, 0);
-        for (let q = 0; q < 4; q++) { const m = add(tint(new THREE.TorusGeometry(1, 0.055, 6, 28).rotateX(Math.PI / 2), K.topDark)); m.castShadow = false; m.position.set(w / 2, -0.07, -0.7); rings.push(m); }
+        const w = d.w ?? 4, pale = new THREE.Color(K.top).lerp(new THREE.Color(K.body), 0.55).getHex(), rings: THREE.Mesh[] = []; add(slab(-0.1, -9, w + 0.2, 8.9, -2.7, 1.05, 0.16, K.body, 0.05, i)); add(slab(-0.1, -1.1, w + 0.2, 1.02, -2.8, 1.15, 0.14, pale, 0.04, i + 3)); g.position.set(d.x, d.y, 0);
+        for (let q = 0; q < 4; q++) { const m = add(tint(new THREE.TorusGeometry(1, 0.055, 6, 28).rotateX(Math.PI / 2), K.top)); m.castShadow = false; m.position.set(w / 2, -0.07, -0.7); rings.push(m); }
         up = (e, o, t, s) => { void e; void o; const k = Math.floor(t * 12) / 12, on = s.p.on === i; rings.forEach((m, q) => { const u = 1 - ((k * (on ? 0.7 : 0.3) + q / 4) % 1); m.scale.set(Math.max(0.05, u * w * 0.44), 1, Math.max(0.05, u * 1.5)); m.position.y = -0.1 + u * 0.05; }); if (on && Math.floor(t * 12) % 3 === 0) this.bits.burst(s.p.x, d.y, 0.3, 1, [pale, K.topDark], 1.8, 0.08, d.y - 0.1); }; wide = w; break;
       }
       case 'wind': {
-        const n = 16, w = d.w ?? 10, h = d.h ?? 6, m = new THREE.InstancedMesh(tint(new THREE.SphereGeometry(0.5, 8, 6).scale(1.8, 0.09, 0.09), 0xffffff), clay({ vertexColors: true, color: new THREE.Color(K.top).lerp(new THREE.Color(0xffffff), 0.35), glow: 0.3, scale: 0.4 }), n); m.frustumCulled = false; g.add(m); let run = 0, last = 0;
+        const n = 26, w = d.w ?? 10, h = d.h ?? 6, m = new THREE.InstancedMesh(tint(new THREE.SphereGeometry(0.5, 8, 6).scale(2.6, 0.15, 0.15), 0xffffff), clay({ vertexColors: true, color: new THREE.Color(K.top).lerp(new THREE.Color(0xffffff), 0.35), glow: 0.3, scale: 0.4 }), n); m.frustumCulled = false; g.add(m); let run = 0, last = 0;
         up = (_e, _o, t) => { const k = Sim.gust(d, t), dt2 = Math.max(0, Math.min(0.1, t - last)); last = t; run += dt2 * d.dx! * 1.9 * (0.15 + k); for (let q = 0; q < n; q++) { const u = (((q * 0.618 + run / w) % 1) + 1) % 1, fade = Math.sin(u * Math.PI) * k * (0.6 + (q % 3) * 0.3); this.m4.compose(this.v.set(d.x + u * w, d.y + 0.4 + ((q * 0.37) % 1) * (h - 0.8) + Math.sin(u * 9 + q) * 0.15, -1.4 + (q % 4) * 0.8), this.q.identity(), this.sc.setScalar(Math.max(0.001, fade))); m.setMatrixAt(q, this.m4); } m.instanceMatrix.needsUpdate = true; }; wide = w + 4; break;
       }
       case 'peg': { // swells when Noodle can catch it, and gives when caught
@@ -115,7 +115,7 @@ export class Stage {
   }
 
   private creature(d: Ent, i: number, g: THREE.Group) {
-    const k = d.k === 'chaser' ? 'pin' : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab'][this.sim.L.world] ?? 'toast') : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
+    const k = d.k === 'chaser' ? (this.sim.L.world === 5 ? 'boulder' : 'pin') : d.k === 'toast' ? (['toast', 'toast', 'toast', 'toast', 'scarab', 'scarab'][this.sim.L.world] ?? 'toast') : d.k, f: Figure = figure(k), foe = d.k in FOE_SIZE; g.add(f.root);
     let trail: { x: number; y: number }[] = [], puff = 0, yaw = 0, roll = 0, lastX = d.x;
     const up: View['up'] = (e, o, t, s) => {
       const x = e[o + X], y = e[o + Y], st = e[o + S], k2 = e[o + T], alive = e[o + A] > 0, t12 = Math.floor(t * 12) / 12, p = s.p;
