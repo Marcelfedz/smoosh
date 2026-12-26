@@ -79,10 +79,13 @@ export class B {
     for (let i = 0; i < shots; i++) this.add('toast', o.x + w / 2, o.y); for (let i = 0; i < waves; i++) this.add('wave', o.x + w / 2, o.y);
     this.add('gate', o.e, o.y, { w: 1.2, h: 10, id: 0 }); return o;
   }
+  /** A big wheel over a gap, with seats that go round. */
+  wheel(x: number, y: number, r: number, seats = 4, per = 9, w = 2.2) { for (let i = 0; i < seats; i++) this.add('mover', x, y, { a: r, w, per, ph: i / seats, id: i }); return this; }
+  belt(x: number, y: number, w: number, dx: number) { return this.add('belt', x, y, { w, dx }); }
   /** Water with crocodiles to hop on. They take turns to dive. */
   crocs(n: number, step = 3.4, per = 4.6, w = 2.4) { const g = this.gap(n * step + 1); this.add('pool', g.x, g.y - 1, { w: g.e - g.x }); for (let i = 0; i < n; i++) this.add('croc', g.x + 1 + i * step, g.y - 0.2, { w, per, ph: -i * 0.16 }); return this.beadsOver(g, n, step); }
   private beadsOver(g: At, n: number, step: number) { this.beads(g.x + 2.2, g.y + 1.5, n, step); return g; }
   /** Open water; fish leap out of it. */
   water(w: number, fish: number[] = [], dy = 0) { const g = this.gap(w, dy); this.add('pool', g.x, g.y - 1.4 + Math.min(0, dy), { w }); fish.forEach((x, i) => this.add('piranha', g.x + x, g.y - 1.8 + Math.min(0, dy), { dy: 5, per: 2.6, ph: i * 0.37 })); return g; }
-  done(): Level { if (this.L.ents.some((e) => e.k === 'monkey') && !this.L.ents.some((e) => e.k === 'toast')) for (let i = 0; i < 6; i++) this.add('toast', 0, -50); if (this.L.ents.some((e) => e.k === 'power' && e.n === 2)) for (let i = 0; i < 6; i++) this.add('pellet', 0, -50); const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
+  done(): Level { if (this.L.ents.some((e) => e.k === 'monkey' || e.k === 'drone') && !this.L.ents.some((e) => e.k === 'toast')) for (let i = 0; i < 6; i++) this.add('toast', 0, -50); if (this.L.ents.some((e) => e.k === 'power' && e.n === 2)) for (let i = 0; i < 6; i++) this.add('pellet', 0, -50); const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
 }
