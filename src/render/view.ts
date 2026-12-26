@@ -244,7 +244,7 @@ export class Stage {
     // Camera: look ahead, settle on the ground, frame the arena in a boss fight.
     let tx = x + p.face * 1.3 + p.vx * 0.22, ty = y + 1.75, tz = 17;
     const boss = this.views.find((v) => v.d.k in BOSSES && s.e[v.i * N + S] > 0 && s.e[v.i * N + S] !== 5);
-    if (boss) { tx = (boss.d.a! + boss.d.b!) / 2 * 0.65 + x * 0.35; ty = boss.d.y + 4; tz = 24.5; }
+    if (boss) { const bx = s.e[boss.i * N + X], apart = Math.abs(bx - x); tx = (x + bx) / 2; ty = boss.d.y + 4 + Math.max(0, apart - 14) * 0.06; tz = Math.max(24, Math.min(33, 15.5 + apart * 0.74)); } // both in the picture, always
     // Hold still on the peg: following the swing would make the whole world sway.
     if (p.swing >= 0) { const d = L.ents[p.swing]; tx = d.x + p.face * 2; ty = d.y - 1.5; }
     if (L.ents.some((d, i) => d.k === 'chaser' && s.e[i * N + S] > 0 && s.e[i * N + S] < 4)) { tx = x + 0.2; tz = 22.5; }

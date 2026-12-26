@@ -8,6 +8,7 @@ A claymation platformer for the browser. You are one lump of plasticine that can
 |---|---|
 | ![Meadow](docs/meadow.png) | ![Kitchen](docs/kitchen.png) |
 | ![Moon](docs/moon.png) | ![Finale](docs/finale.png) |
+| ![Jungle](docs/jungle.png) | ![Ruins](docs/ruins.png) |
 
 ## Heroes
 
@@ -15,7 +16,7 @@ A claymation platformer for the browser. You are one lump of plasticine that can
 - **Noodle** jumps high, floats, rides steam and slings itself from pink pegs: hold jump to hang, let go to fly along the dots.
 - **Thud** smashes cracked clay, slams the floor and is heavy enough for the purple buttons.
 
-A road joins the ten levels: finish one and the next padlock bursts open.
+Thirty levels on three maps: Crumb Valley, Sunbaked Sands and Tangle Jungle. A road joins the levels of each map: finish one and the next padlock bursts open.
 
 ![The road](docs/road.png)
 
@@ -27,7 +28,7 @@ A road joins the ten levels: finish one and the next padlock bursts open.
 
 They come back a while after you take them.
 
-Ten levels, three bosses, three hidden eyes per level, and hats to buy with the beads you collect.
+Seven bosses, three hidden eyes per level, and hats to buy with the beads you collect.
 
 ## Play
 
@@ -59,6 +60,8 @@ There are no image, model or sound files. Figures are sculpted from distance fie
 ## Tests
 
 - `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
+- `node scripts/creatures.mjs` checks enemies, dangers and the later bosses one by one.
+- `node scripts/beads.mjs` takes every bead of every level, `node scripts/flow.mjs` checks that rows of beads follow a real jump.
 - `node scripts/powers.mjs` checks the rules of the powers.
 - `node scripts/pegs.mjs` crosses every stretch of pegs with sloppy timing, `node scripts/chase.mjs` checks the giant pin.
 - `node scripts/play.mjs --keys` plays with a real keyboard in Chrome.
