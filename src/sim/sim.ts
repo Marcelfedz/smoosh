@@ -448,7 +448,8 @@ export class Sim {
     if (this.collect || s.eyes !== 7) for (const i of this.items) {
       if (s.got[i]) continue;
       const d = L.ents[i];
-      if (Math.abs(d.x - p.x) > 1 || !this.touch(p, d.x, d.y - 0.35, 0.35, 0.7)) continue;
+      const reach = d.k === 'bead' ? 0.55 : 0.35; // beads are generous: brushing past is enough
+      if (Math.abs(d.x - p.x) > 1.2 || !this.touch(p, d.x, d.y - reach, reach, reach * 2)) continue;
       if (d.k === 'eye') { if (s.eyes & (1 << d.id!)) continue; s.eyes |= 1 << d.id!; if (this.collect) s.got[i] = 1; this.emit('eye', d.x, d.y, d.id!); }
       else if (this.collect) { s.got[i] = 1; s.beads++; this.emit('bead', d.x, d.y, i); }
     }

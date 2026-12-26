@@ -12,9 +12,9 @@ function first(): Level {
   o = b.g(13); b.add('lump', o.x + 4, o.y + 2.7, { n: 3 }).add('lump', o.x + 5, o.y + 2.7).add('lump', o.x + 6, o.y + 2.7, { n: 3 }); b.add('slug', o.x + 9, o.y, { a: o.x + 7, b: o.x + 12 });
   b.up(3.6);
   b.hint(o.e - 3, o.y, 'double'); b.col(o.e - 1.4, o.y + 1.5, 3);
-  o = b.g(9); b.check(o, 2); b.beads(o.x + 4, o.y + 1, 4); b.power(o.x + 5, o.y, 'springs'); b.hint(o.x + 4, o.y, 'springs'); b.beads(o.x + 4.4, o.y + 6.4, 5, 1, 0.8); b.beads(o.x + 5.4, o.y + 8, 3);
+  o = b.g(9); b.check(o, 2); b.beads(o.x + 4, o.y + 1, 4); b.power(o.x + 5, o.y, 'springs'); b.hint(o.x + 4, o.y, 'springs'); b.beads(o.x + 4.4, o.y + 4.8, 5, 1, 0.5); b.beads(o.x + 5.4, o.y + 6.4, 3);
   // First secret: the tunnel under the hill, only Bop fits.
-  g = b.gap(6.5, -3); b.beads(g.x, g.y + 2, 5, 1.6, 1.5);
+  g = b.gap(6.5, -3); b.arc('hop', g.x, g.y, 5, 6.5, -3);
   o = b.g(20, 0, 0, 0); b.box(o.x + 6, o.y + 1.02, 9, 2.4); b.beads(o.x + 7, o.y + 0.5, 7); b.eye(o.x + 10.5, o.y + 4.6, 0); b.hint(o.x + 2.5, o.y, 'tunnel');
   b.add('slug', o.x + 17, o.y, { a: o.x + 15.6, b: o.x + 19 });
   g = b.gap(8); b.mover(g.x + 0.5, g.y, 3, 4, 0, 4.2); b.beads(g.x + 2, g.y + 1.2, 4, 1.4);
@@ -38,7 +38,7 @@ function long(): Level {
   o = b.g(12, 0, 0, 0); b.add('pick', o.x + 6, o.y, { n: 1 }); b.hint(o.x + 9.5, o.y, 'noodle');
   b.up(3); // Noodle's high jump
   o = b.g(9); b.beads(o.x + 2, o.y + 1, 5);
-  g = b.gap(12, -1); b.beads(g.x, g.y + 3, 9, 1.5, 0.8); b.hint(o.e - 2, o.y, 'glide');
+  g = b.gap(12, -1); b.arc('float', g.x, g.y, 9, 12); b.hint(o.e - 2, o.y, 'glide');
   o = b.g(12, 0, 0.5, 0); b.check(o, 2); b.add('buzz', o.x + 8, o.y + 2.2); b.hint(o.e - 3, b.y, 'swing');
   g = b.gap(9, 0); b.add('peg', g.x + 4, g.y + 4.4); b.beads(g.x + 2.2, g.y + 2, 4, 1.2, -0.6);
   o = b.g(9); b.add('slug', o.x + 5, o.y); b.box(o.x + 2.4, o.y + 3.4, 4, 0.8); b.beads(o.x + 2.9, o.y + 5, 4); b.eye(o.x + 4.4, o.y + 7.2, 0);
@@ -58,7 +58,7 @@ function long(): Level {
   o = b.g(15, 0, 0, 0); b.box(o.x + 6, o.y + 1.4, 9, 2.6); b.cracked(o.x + 5.8, o.y, 1.2, 1); b.hint(o.x + 4.3, o.y, 'later'); b.eye(o.x + 11, o.y + 0.7, 2); b.beads(o.x + 8, o.y + 0.5, 2); b.add('bounce', o.x + 2.5, o.y);
   b.up(4); 
   o = b.g(10, 0, 0.5, 0); b.beads(o.x + 2, o.y + 1.3, 6); b.add('buzz', o.x + 6, o.y + 2.6);
-  g = b.gap(14, 0); b.add('peg', g.x + 4.6, g.y + 4.4); b.beads(g.x + 6.4, g.y + 5, 5, 1.2, 0.4);
+  g = b.gap(14, 0); b.add('peg', g.x + 4.6, g.y + 4.4); b.throwArc(g.x + 4.6, g.y + 4.4, 9.4, -4.4, 5);
   b.g(17, 0, 0.6, 0);
   return b.done();
 }
@@ -127,7 +127,7 @@ function steam(): Level {
   o = b.g(18); b.box(o.x + 3, o.y + 5.6, 6, 0.8); b.add('steam', o.x + 11.5, o.y, { w: 3, h: 9.5 }); b.gate(o.e - 2, o.y, 12, 1, o.x + 5, o.y + 6.4, true); b.beads(o.x + 6.2, o.y + 7.3, 3); b.add('urchin', o.x + 6, o.y, { a: o.x + 3, b: o.x + 9 });
   g = b.gap(7); b.add('cutter', g.x + 3.5, g.y + 6, { w: 4.4, a: 0.9, per: 2.6 }); b.shelf(g.x + 2.4, g.y, 2.2);
   o = b.g(9); b.check(o, 2); b.box(o.x + 5, o.y, 1.6, 3); b.add('buzz', o.x + 6, o.y + 4.6, { dx: 2.4 }); b.power(o.x + 3.4, o.y, 'shield');
-  g = b.gap(20, 2); b.add('steam', g.x + 4, g.y - 6, { w: 2.6, h: 9 }).add('peg', g.x + 9, g.y + 5.2).add('steam', g.x + 15, g.y - 6, { w: 2.6, h: 9.5 }); b.add('buzz', g.x + 12, g.y + 3, { dx: 1.5 }); b.eye(g.x + 9, g.y - 2.4, 1); b.shelf(g.x + 8, g.y - 3.2, 2.2); b.beads(g.x + 10.5, g.y + 5, 4, 1, 0.5);
+  g = b.gap(20, 2); b.add('steam', g.x + 4, g.y - 6, { w: 2.6, h: 9 }).add('peg', g.x + 9, g.y + 5.2).add('steam', g.x + 15, g.y - 6, { w: 2.6, h: 9.5 }); b.add('buzz', g.x + 12, g.y + 3, { dx: 1.5 }); b.eye(g.x + 9, g.y - 2.4, 1); b.shelf(g.x + 8, g.y - 3.2, 2.2); b.throwArc(g.x + 9, g.y + 5.2, 11, -3.2, 4, 0.75);
   o = b.g(12); b.check(o, 1.5); b.box(o.x + 4, o.y + 1.02, 6, 1.6); b.beads(o.x + 5, o.y + 0.5, 5); b.add('egg', o.x + 7, o.y + 2.62 - 2.62, { a: o.x + 10.4, b: o.x + 11.6 });
   g = b.gap(7, 0); b.beads(g.x, g.y + 2.2, 5, 1.6, 1.2); b.shelf(g.x + 1, g.y + 6.6, 2.4); b.eye(g.x + 2.2, g.y + 7.4, 2);
   b.g(17);
@@ -162,7 +162,7 @@ function moon(): Level {
   g = b.gap(14, 1); for (let i = 0; i < 4; i++) b.add('faller', g.x + 1 + i * 3.3, g.y + [0, 0.8, 0.2, 0.9][i], { w: 1.9 }); b.beads(g.x + 2, g.y + 2, 4, 3.3); b.eye(g.x + 6.8, g.y + 5.4, 0);
   o = b.g(11, 0, -0.5, 0.5); b.check(o, 2); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 10 }); b.add('moth', o.x + 9, o.y + 5); b.power(o.x + 3.2, o.y - 0.2, 'pepper');
   b.up(2.4); o = b.g(5); b.up(2.4); o = b.g(5); b.up(2.4); o = b.g(9); b.beads(o.x + 2, o.y + 1, 5); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8 });
-  g = b.gap(20, -5); for (let i = 0; i < 6; i++) b.add('bead', g.x + 2 + i * 1.6, g.y + 3.4 - i * 0.5); b.beads(g.x + 14, g.y + 2, 4, 1.3, 0.6); b.add('moth', g.x + 9, g.y + 5.5).add('peg', g.x + 12, g.y + 1.6);
+  g = b.gap(20, -5); b.arc('float', g.x, g.y, 6, 10); b.beads(g.x + 14, g.y + 2, 4, 1.3, 0.6); b.add('moth', g.x + 9, g.y + 5.5).add('peg', g.x + 12, g.y + 1.6);
   o = b.g(10, 0, 0.6, 0); b.check(o, 2); b.add('crack', o.x + 5, o.y + 0.5, { w: 1.4, h: 1.2 }); b.cracked(o.x + 5, o.y + 1.7, 1.4, 8); b.power(o.x + 8, o.y, 'springs');
   g = b.gap(11); b.mover(g.x + 0.6, g.y, 2.2, 0, 4, 4.4); b.mover(g.x + 4.4, g.y + 4, 2.2, 0, -4, 4.4); b.mover(g.x + 8.2, g.y, 2.2, 0, 4, 4.4); b.col(g.x + 5.5, g.y + 1, 4);
   b.up(3); o = b.g(12, 0, 0.4, 0); b.add('urchin', o.x + 4, o.y, { a: o.x + 3, b: o.x + 7 }).add('urchin', o.x + 8, o.y, { a: o.x + 6, b: o.x + 11 }); b.shelf(o.x + 4, o.y + 3, 4); b.eye(o.x + 9.6, o.y + 7, 1);
@@ -182,7 +182,7 @@ function clock(): Level {
   g = b.gap(24, 3); for (let i = 0; i < 4; i++) b.add('peg', g.x + 4 + i * 5.2, g.y + 2 + i * 0.7); b.add('cutter', g.x + 11.8, g.y + 8.6, { w: 4, a: 1, per: 2.6 }); b.beads(g.x + 5.6, g.y + 2.4, 3, 1, 0.5); b.beads(g.x + 16, g.y + 3.8, 3, 1, 0.5); b.shelf(g.x + 11, g.y - 4, 3); b.eye(g.x + 12.5, g.y - 3.2, 0);
   o = b.g(9); b.check(o, 2); b.add('moth', o.x + 7, o.y + 4.4);
   // Drop shaft with cracked floors: Thud goes straight down.
-  g = b.gap(4, 0); b.box(g.x + 4, g.y - 9, 1.2, 14.5); for (let i = 0; i < 3; i++) b.add('crack', g.x, g.y - 0.9 - i * 3, { w: 4, h: 0.9 }); b.col(g.x + 2, g.y - 2, 2); b.col(g.x + 2, g.y - 5, 2);
+  g = b.gap(4, 0); b.box(g.x + 4, g.y - 9, 1.2, 14.5); for (let i = 0; i < 3; i++) b.add('crack', g.x, g.y - 0.9 - i * 3, { w: 4, h: 0.9 }); for (const y of [1.5, 2.3, 4.5, 5.3]) b.add('bead', g.x + 2, g.y - y);
   b.x = g.x; b.y = g.y - 12; o = b.g(18); b.check(o, 7); b.add('urchin', o.x + 11, o.y, { a: o.x + 9, b: o.x + 16 }); b.beads(o.x + 8, o.y + 1, 6); b.power(o.x + 8.2, o.y, 'pepper');
   g = b.gap(6, 5); b.add('steam', g.x + 3, g.y - 7, { w: 3.6, h: 13 }); b.col(g.x + 3, g.y, 5); b.eye(g.x + 3, g.y + 7.4, 1);
   o = b.g(10); b.add('urchin', o.x + 5, o.y, { a: o.x + 3, b: o.x + 9, v: 1.6 }); b.add('moth', o.x + 7, o.y + 5);
@@ -200,13 +200,13 @@ function chase(): Level {
   o = b.g(20, 0, 0.8, 0, 0.6); b.beads(o.x + 3, o.y + 1.6, 12, 1.3); b.add('urchin', o.x + 13, o.y, { a: o.x + 11, b: o.x + 15 });
   g = b.gap(4); b.beads(g.x, g.y + 2, 4, 1.3, 0.8);
   o = b.g(14, 0, 1, 0.4); b.add('crack', o.x + 9, o.y, { w: 1.6, h: 2.6 }); b.beads(o.x + 2, o.y + 1.6, 5);
-  g = b.gap(6.5); b.beads(g.x, g.y + 2.4, 5, 1.5, 1.2);
+  g = b.gap(6.5); b.arc('double', g.x, g.y, 5, 6.5);
   o = b.g(20, 0, -0.6, 0.4, 0); b.add('slug', o.x + 6, o.y, { a: o.x + 4, b: o.x + 9 }).add('slug', o.x + 14, o.y, { a: o.x + 11, b: o.x + 17 }); b.beads(o.x + 3, o.y + 1.4, 12, 1.3);
   g = b.gap(9, 1.4); b.add('faller', g.x + 3.4, g.y - 0.6, { w: 2.2 });
   o = b.g(12, 0, 0.5, 0); b.check(o, 4); b.eye(o.x + 9, o.y + 4.4, 0); b.power(o.x + 6, o.y + 0.5, 'pepper');
   g = b.gap(15, 2); b.add('peg', g.x + 4, g.y + 3).add('peg', g.x + 9.5, g.y + 3.8); b.add('moth', g.x + 8, g.y + 6).add('moth', g.x + 13, g.y + 5);
   o = b.g(17); b.check(o, 2); b.box(o.x + 5, o.y + 1.02, 4, 6.4); b.cracked(o.x + 11, o.y, 1.4, 5); b.beads(o.x + 5.6, o.y + 0.5, 4); b.add('urchin', o.x + 14.5, o.y, { a: o.x + 13.6, b: o.x + 16 }); b.power(o.x + 3.4, o.y, 'shield');
-  g = b.gap(8, 4); b.add('steam', g.x + 4, g.y - 7, { w: 4, h: 12 }); b.add('cutter', g.x + 4, g.y + 7, { w: 3.6, a: 1, per: 2.8 }); b.col(g.x + 4, g.y - 3, 4);
+  g = b.gap(8, 4); b.add('steam', g.x + 4, g.y - 7, { w: 4, h: 12 }); b.add('cutter', g.x + 4, g.y + 7, { w: 3.6, a: 1, per: 2.8 }); b.col(g.x + 4, g.y - 0.5, 4);
   o = b.g(10); b.check(o, 2); b.add('burner', o.x + 5, o.y, { per: 2.2, on: 1.1 }).add('burner', o.x + 7.5, o.y, { per: 2.2, on: 1.1, ph: 0.5 }); b.shelf(o.x + 4, o.y + 4.4, 4); b.eye(o.x + 6, o.y + 7.6, 1); b.power(o.x + 3.4, o.y, 'springs');
   g = b.gap(16, 0); b.mover(g.x + 1, g.y, 2, 5, 2, 3.6); b.mover(g.x + 13, g.y, 2, -5, 2, 3.6); b.add('cutter', g.x + 8, g.y + 8, { w: 4, a: 0.9, per: 3 }); b.eye(g.x + 8, g.y - 2.4, 2); b.mover(g.x + 7, g.y - 3.2, 2, 0, 2.2, 5);
   b.g(18, 0, 0.6, 0);
@@ -224,7 +224,7 @@ function finale(): Level {
   o = b.g(13); b.check(o, 2); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 9, o.y, true); b.add('fork', o.x + 5, o.y + 6).add('urchin', o.x + 7, o.y, { a: o.x + 4, b: o.x + 11 });
   b.up(4.2); b.add('bounce', o.e + 1.5, o.y); b.x -= 0; b.L.grounds.push({ x0: o.e, x1: o.e + 3, ys: [o.y] }); b.x += 3;
   o = b.g(8); b.beads(o.x + 2, o.y + 1, 4); b.eye(o.x + 4, o.y + 4.6, 2);
-  g = b.gap(9, -3); b.beads(g.x, g.y + 5, 6, 1.6, 0.8);
+  g = b.gap(9, -3); b.arc('double', g.x, g.y, 6, 9, -3);
   o = b.g(30); b.check(o, 0.8); b.hint(o.x + 2, o.y, 'pin'); b.power(o.x + 5.5, o.y, 'shield', 25);
   b.add('pin', o.x + 23, o.y, { a: o.x + 3, b: o.x + 29.5, id: 0 }); for (let i = 0; i < 4; i++) b.add('wave', o.x + 15, o.y);
   b.shelf(o.x + 7, o.y + 3, 3); b.shelf(o.x + 21, o.y + 3, 3);

@@ -32,6 +32,26 @@ export class B {
     for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) : 0; this.add('bead', x + i * dx, y + arc * 4 * u * (1 - u)); }
     return this;
   }
+  /**
+   * Beads where a real jump goes. how: a full jump by Bop, his double jump, or Noodle floating (with the wind, if any).
+   * From the edge at x, y until the feet are back at y + land or the span is over.
+   */
+  arc(how: 'hop' | 'double' | 'float', x: number, y: number, n: number, span = 99, land = 0, wind = 0) {
+    const dt = 1 / 60, path: [number, number][] = []; let px = -0.4, py = 0, vy = how === 'float' ? 17 : 15;
+    for (let t = 0; t < 6 && px < span && (vy > 0 || py > land); t += dt) {
+      if (how === 'double' && t >= 0.36 && t < 0.36 + dt) vy = 13;
+      const floats = how === 'float' && vy < 0.5; vy = floats ? Math.max(vy - 52 * dt, -2.4) : vy - (vy > 0 ? 42 : 52) * dt;
+      px += ((how === 'float' ? 6.8 : 8) + wind * (floats ? 1.5 : 1)) * dt; py += vy * dt; path.push([px, py]);
+    }
+    const from = 0.12, to = 0.9; for (let i = 0; i < n; i++) { const [ax, ay] = path[Math.floor((from + ((to - from) * i) / Math.max(1, n - 1)) * (path.length - 1))]; this.add('bead', x + ax, y + ay + (how === 'float' ? 0.8 : 0.5)); }
+    return this;
+  }
+  /** Beads along the throw from a peg to ground whose edge is dx away and dy higher than the peg. Same sums as Sim.aim. */
+  throwArc(px: number, py: number, dx: number, dy: number, n: number, part = 1) {
+    const tx = dx + 1.3, up = dy + 1.5; let vy = Math.max(13, Math.sqrt(84 * (Math.max(0, up) + 0.9))); const time = () => vy / 42 + Math.sqrt(Math.max(0, (vy * vy) / 84 - up) / 26); while (tx / time() > 11 && vy < 19) vy += 0.5;
+    const T = time(), vx = tx / T, peak = vy / 42; for (let i = 0; i < n; i++) { const t = T * part * (0.15 + (0.72 * i) / Math.max(1, n - 1)), f = Math.max(0, t - peak); this.add('bead', px + vx * t, py - 0.75 + (t < peak ? vy * t - 21 * t * t : (vy * vy) / 84 - 26 * f * f)); }
+    return this;
+  }
   col(x: number, y: number, n: number) { for (let i = 0; i < n; i++) this.add('bead', x, y + i); return this; }
   eye(x: number, y: number, id: number) { return this.add('eye', x, y, { id }); }
   hint(x: number, y: number, text: string) { return this.add('hint', x, y, { text }); }
