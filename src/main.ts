@@ -18,6 +18,7 @@ const HINTS: Record<string, string> = {
   tunnel: 'Bop fits through low gaps. The others do not', mushroom: 'Land on a mushroom to fly', noodle: 'You can be Noodle now. Press <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> to change shape',
   glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Press <kbd>Space</kbd> again to fly off', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
   thud: 'Thud is heavy. Run into cracked clay to smash it', pound: 'In the air, <kbd>S</kbd> slams down and breaks cracked floors', heavy: 'Only Thud is heavy enough for the purple button',
+  shield: 'Grab the shield: it takes one hit for you',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
@@ -140,7 +141,7 @@ function start(i: number) {
   fade(() => { level = i; load(i); stage.hideMenu(); mode = 'play'; acc = 0; slow = 0; rk = rf = 0; hud(); toastMsg(`${i + 1}. ${LEVELS[i].name}`); snd.tension(false); snd.play(LEVELS[i].world); });
 }
 function hud() {
-  ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i></span><span class="bead d" id="bd">0</span><span id="ey"></span></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="j" style="right:20px">▲</button></div>`;
+  ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i><i class="sh"></i></span><span class="bead d" id="bd">0</span><span id="ey"></span></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="j" style="right:20px">▲</button></div>`;
   on('#ps', pause); ui.querySelectorAll<HTMLElement>('.who button').forEach((b) => b.addEventListener('pointerdown', () => (pick = Number(b.dataset.w))));
   ui.querySelectorAll<HTMLElement>('.touch button').forEach((b) => { const k = b.dataset.t as keyof typeof touch; b.addEventListener('pointerdown', (e) => { touch[k] = true; b.setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => (touch[k] = false)); });
   shown = {}; (document.activeElement as HTMLElement)?.blur();
@@ -148,9 +149,9 @@ function hud() {
 let shown: Record<string, unknown> = {}; const put = (k: string, v: unknown, f: () => void) => { if (shown[k] !== v) { shown[k] = v; f(); } };
 function hudFrame() {
   const p = st.p, L = sim.L;
-  put('hp', p.hp, () => ui.querySelectorAll('.hp i').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => ($('#ey').innerHTML = eyes(st.eyes))); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
+  put('hp', p.hp, () => ui.querySelectorAll('.hp i:not(.sh)').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('sh', p.shield, () => ui.querySelector('.hp .sh')!.classList.toggle('on', !!p.shield)); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => ($('#ey').innerHTML = eyes(st.eyes))); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
   put('who', p.hero * 10 + st.heroes, () => ui.querySelectorAll<HTMLElement>('.who button').forEach((b, i) => { b.hidden = !(st.heroes & (1 << i)); b.classList.toggle('on', i === p.hero); }));
-  let h = ''; for (const d of L.ents) if (d.k === 'hint' && Math.abs(d.x - p.x) < 4.2 && Math.abs(d.y - p.y) < 5) h = d.text!;
+  let h = '', near = 4.2; for (const d of L.ents) if (d.k === 'hint' && Math.abs(d.x - p.x) < near && Math.abs(d.y - p.y) < 5) { h = d.text!; near = Math.abs(d.x - p.x); }
   put('hint', h, () => { const e = ui.querySelector<HTMLElement>('.hint')!; if (h) e.innerHTML = HINTS[h === 'later' && st.heroes & 4 ? 'thud' : h]; e.style.opacity = h ? '1' : '0'; });
   const bi = L.ents.findIndex((d) => ['gulpo', 'toaster', 'pin'].includes(d.k)), bs = bi >= 0 ? st.e[bi * N + S] : 0, bh = bs > 0 && bs !== 5 ? st.e[bi * N + HP] : -1;
   put('boss', bh, () => { const e = ui.querySelector<HTMLElement>('.boss')!; e.hidden = bh < 0; if (bh >= 0) { const m = L.ents[bi].k === 'pin' ? 5 : 3; e.innerHTML = `<span class="d">${L.name}</span><div>${Array.from({ length: m }, (_, i) => `<i class="${i < bh ? '' : 'off'}"></i>`).join('')}</div>`; } snd.tension(bh >= 0); });
@@ -179,7 +180,7 @@ function step() {
   if (!sim.ev.length) return;
   for (const e of sim.ev) {
     if (e.k !== 'goal') snd.sfx(e.k, e.v); if (e.k === 'squash' || e.k === 'smash') slow = Math.max(slow, 0.05); if (e.k === 'pound') slow = 0.06; if (e.k === 'hurt') slow = 0.1; if (e.k === 'bosshit') slow = 0.16; if (e.k === 'bossdead') slow = 0.35;
-    if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
+    if (e.k === 'shieldpop') slow = 0.08; if (e.k === 'eye') toastMsg('Hidden eye!'); if (e.k === 'pick' && e.v < 10) toastMsg(`${NAMES[e.v]} joins in!`); if (e.k === 'chase') snd.tension(true); if (e.k === 'goal') { slow = 0.28; snd.tension(false); snd.play(-1); snd.sfx('finish'); ui.querySelector('.hud')?.classList.add('gone'); }
     if (e.k === 'respawn' && sim.L.ents.some((d) => d.k === 'chaser')) snd.tension(false);
   }
   stage.events(sim.ev, st); sim.ev.length = 0;
