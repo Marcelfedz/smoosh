@@ -16,7 +16,7 @@ for (const l of args.levels ? String(args.levels).split(',').map(Number) : LEVEL
     const share = [0, 1].map((h) => {
       let ok = 0, n = 0;
       for (const d of [0.3, 0.8, 1.4, 2]) for (const hold of h ? [0.2, 0.5, 3] : [0.15, 0.3, 0.6]) for (const phase of [0, 0.8, 1.6, 2.4, 3.2]) for (const wait of h ? [0.25, 0.5, 0.8, 1.2] : [0.25, 0.4, 0.55, 9]) {
-        const s = sim.init(7), p = s.p; p.hero = h; s.t = phase; p.x = Math.max(a.x0 + 0.5, a.x1 - 4); p.y = gy(a, p.x) + 0.02; p.on = -2; n++;
+        const s = sim.init(7), p = s.p; p.hero = h; s.t = phase; s.gates = -1; L.ents.forEach((e, q) => { if (e.k === 'gate') s.e[q * 8 + 6] = 1; }); p.x = Math.max(a.x0 + 0.5, a.x1 - 4); p.y = gy(a, p.x) + 0.02; p.on = -2; n++;
         let j = -1, grab = -1, idle = 0;
         for (let f = 0; f < 900; f++) {
           let x = 1, jump = false; const t = (f - j) / 60;
