@@ -14,4 +14,9 @@ const run = (s, st, sec, inp = {}, until = () => false) => { for (let i = 0; i <
   st.p.x = 20; run(s, st, 5); const e = s.L.ents.findIndex((q) => q.k === 'power'); ok('it comes back after a while', st.e[e * 8 + 4] === 1);
   st.p.shield = 1; st.p.hp = 1; s.hurt(st, 0); ok('a shield saves the last heart', st.p.hp === 1 && st.p.dead <= 0);
 }
+{ // springs
+  const jumps = (hero, on) => { const s = new Sim(world([])), st = s.init(); st.p.hero = hero; st.p.springs = on ? 12 : 0; run(s, st, 0.1); s.ev.length = 0; for (let k = 0; k < 6; k++) run(s, st, 0.15, (i) => ({ jump: i === 0 })); const land = s.ev.findIndex((e) => e.k === 'land'), n = s.ev.slice(0, land < 0 ? undefined : land).filter((e) => /jump/.test(e.k)).length; return n; };
+  ok('without springs: 2, 1 and 1 jumps', [0, 1, 2].map((h) => jumps(h, false)).join() === '2,1,1'); ok('with springs everyone jumps 3 times', [0, 1, 2].map((h) => jumps(h, true)).join() === '3,3,3');
+  const s = new Sim(world([power('springs')])), st = s.init(); run(s, st, 3, { x: 1 }, (q) => q.p.springs > 0); st.p.x = 20; run(s, st, 11.5); ok('they last about 12 seconds', st.p.springs > 0); run(s, st, 1); ok('and then run out', st.p.springs === 0);
+}
 process.exit(bad ? 1 : 0);

@@ -3,7 +3,7 @@ import '@fontsource/karla/600.css';
 import '@fontsource/karla/800.css';
 import './style.css';
 import * as THREE from 'three';
-import { DT, HP, N, S, Sim, type Input, type State } from './sim/sim.ts';
+import { DT, HP, N, S, Sim, SPRINGS, type Input, type State } from './sim/sim.ts';
 import { LEVELS } from './sim/levels.ts';
 import { chores, HATS } from './render/models.ts';
 import { MapView } from './render/map.ts';
@@ -19,6 +19,7 @@ const HINTS: Record<string, string> = {
   glide: 'Noodle floats: keep holding <kbd>Space</kbd>', swing: 'Noodle grabs pink pegs on its own. Press <kbd>Space</kbd> again to fly off', swap: 'Too low for the big ones. Turn into Bop with <kbd>1</kbd>',
   thud: 'Thud is heavy. Run into cracked clay to smash it', pound: 'In the air, <kbd>S</kbd> slams down and breaks cracked floors', heavy: 'Only Thud is heavy enough for the purple button',
   shield: 'Grab the shield: it takes one hit for you',
+  springs: 'Springs! For 12 seconds everyone can jump three times: keep pressing <kbd>Space</kbd>',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
 };
@@ -141,15 +142,17 @@ function start(i: number) {
   fade(() => { level = i; load(i); stage.hideMenu(); mode = 'play'; acc = 0; slow = 0; rk = rf = 0; hud(); toastMsg(`${i + 1}. ${LEVELS[i].name}`); snd.tension(false); snd.play(LEVELS[i].world); });
 }
 function hud() {
-  ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i><i class="sh"></i></span><span class="bead d" id="bd">0</span><span id="ey"></span></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="j" style="right:20px">▲</button></div>`;
+  ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i><i class="sh"></i></span><span class="bead d" id="bd">0</span><span id="ey"></span><span class="pw" data-p="springs" hidden></span></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="j" style="right:20px">▲</button></div>`;
   on('#ps', pause); ui.querySelectorAll<HTMLElement>('.who button').forEach((b) => b.addEventListener('pointerdown', () => (pick = Number(b.dataset.w))));
   ui.querySelectorAll<HTMLElement>('.touch button').forEach((b) => { const k = b.dataset.t as keyof typeof touch; b.addEventListener('pointerdown', (e) => { touch[k] = true; b.setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => (touch[k] = false)); });
   shown = {}; (document.activeElement as HTMLElement)?.blur();
 }
 let shown: Record<string, unknown> = {}; const put = (k: string, v: unknown, f: () => void) => { if (shown[k] !== v) { shown[k] = v; f(); } };
+/** A round clock for a power that runs out. */
+function timer(k: string, left: number, full: number) { put(k, Math.ceil(left * 10), () => { const e = ui.querySelector<HTMLElement>(`[data-p=${k}]`)!; e.hidden = left <= 0; e.style.setProperty('--u', String(left / full)); e.classList.toggle('last', left < 3); e.textContent = String(Math.ceil(left)); }); }
 function hudFrame() {
   const p = st.p, L = sim.L;
-  put('hp', p.hp, () => ui.querySelectorAll('.hp i:not(.sh)').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('sh', p.shield, () => ui.querySelector('.hp .sh')!.classList.toggle('on', !!p.shield)); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => ($('#ey').innerHTML = eyes(st.eyes))); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
+  put('hp', p.hp, () => ui.querySelectorAll('.hp i:not(.sh)').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('sh', p.shield, () => ui.querySelector('.hp .sh')!.classList.toggle('on', !!p.shield)); timer('springs', p.springs, SPRINGS); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => ($('#ey').innerHTML = eyes(st.eyes))); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
   put('who', p.hero * 10 + st.heroes, () => ui.querySelectorAll<HTMLElement>('.who button').forEach((b, i) => { b.hidden = !(st.heroes & (1 << i)); b.classList.toggle('on', i === p.hero); }));
   let h = '', near = 4.2; for (const d of L.ents) if (d.k === 'hint' && Math.abs(d.x - p.x) < near && Math.abs(d.y - p.y) < 5) { h = d.text!; near = Math.abs(d.x - p.x); }
   put('hint', h, () => { const e = ui.querySelector<HTMLElement>('.hint')!; if (h) e.innerHTML = HINTS[h === 'later' && st.heroes & 4 ? 'thud' : h]; e.style.opacity = h ? '1' : '0'; });

@@ -23,7 +23,8 @@ export interface Level {
 }
 
 /** What an entity of kind 'power' gives, by its n. */
-export const POWERS = ['shield'] as const;
+export const POWERS = ['shield', 'springs'] as const;
+export const SPRINGS = 12; // seconds
 
 export const HEROES = [
   { name: 'Bop', hw: 0.4, h: 0.9, run: 8, acc: 62, jump: 15 },
@@ -34,7 +35,7 @@ export const HEROES = [
 export interface Player {
   x: number; y: number; vx: number; vy: number; hero: number; face: number; on: number; // on: -2 air, -1 static, >=0 entity
   coy: number; buf: number; dj: number; glide: number; pound: number; swing: number; ang: number; angv: number; cd: number;
-  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; rope: number; hung: number; last: number; flung: number; shield: number; // shield: takes one hit; flung: keeps the speed of the throw until something ends it; rope: arm length; hung: time on the peg; last: peg just left; fly: thrown by a mushroom, full height whatever the button does
+  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; rope: number; hung: number; last: number; flung: number; shield: number; springs: number; // shield: takes one hit; springs: seconds left of triple jump; flung: keeps the speed of the throw until something ends it; rope: arm length; hung: time on the peg; last: peg just left; fly: thrown by a mushroom, full height whatever the button does
 }
 export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array; gates: number; heroes: number; beads: number; eyes: number; falls: number; done: number }
 
@@ -88,7 +89,7 @@ export class Sim {
     const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
     return {
       t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
-      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, shield: 0 },
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, shield: 0, springs: 0 },
     };
   }
   clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
@@ -147,6 +148,7 @@ export class Sim {
 
     const jumpEdge = inp.jump && !p.pj, downEdge = inp.down && !p.pd;
     p.inv = Math.max(0, p.inv - DT); p.lock = Math.max(0, p.lock - DT); p.cd = Math.max(0, p.cd - DT); p.morph = Math.max(0, p.morph - DT);
+    if (p.springs > 0 && (p.springs -= DT) <= 0) { p.springs = 0; p.dj = Math.min(p.dj, 1); this.emit('powerout', p.x, p.y, 1); }
     p.buf = jumpEdge ? 0.12 : Math.max(0, p.buf - DT);
 
     // Ride whatever we stand on.
@@ -170,9 +172,9 @@ export class Sim {
       } else p.vx = toward(p.vx, ix * 2, 60 * DT);
 
       p.coy = ground ? 0.1 : Math.max(0, p.coy - DT);
-      if (ground) { p.dj = 1; p.last = -1; }
+      if (ground) { p.dj = p.springs > 0 ? 2 : 1; p.last = -1; }
       if (p.buf > 0 && p.coy > 0) { p.vy = H.jump; p.on = -2; p.coy = 0; p.buf = 0; this.emit('jump', p.x, p.y, p.hero); }
-      else if (jumpEdge && p.hero === 0 && p.dj && !ground) { p.vy = 13; p.dj = 0; p.buf = 0; this.emit('djump', p.x, p.y, 0); }
+      else if (jumpEdge && (p.hero === 0 || p.springs > 0) && p.dj > 0 && !ground && !p.pound) { p.vy = p.springs > 0 ? 14 : 13; p.dj--; p.buf = 0; this.emit('djump', p.x, p.y, 0); }
 
       if (p.hero === 2 && downEdge && !p.pound) {
         if (ground) { p.vy = 8.5; p.on = -2; p.coy = 0; p.pound = 2; } else { p.pound = 1; p.vy = 2; this.emit('windup', p.x, p.y, 0); }
@@ -375,7 +377,7 @@ export class Sim {
   private kill(s: State, wait: number) { const p = s.p; if (p.hp > 0) p.hp--; p.dead = wait; p.swing = -1; s.falls++; }
   respawn(s: State) {
     const p = s.p, L = this.L, out = p.hp <= 0;
-    if (out) { p.hp = 3; p.shield = 0; }
+    if (out) { p.hp = 3; p.shield = p.springs = 0; }
     if (p.cp >= 0) { p.x = L.ents[p.cp].x; p.y = L.ents[p.cp].y + 0.02; } else [p.x, p.y] = L.start;
     p.vx = p.vy = 0; p.on = -2; p.fly = 0; p.last = -1; p.flung = 0; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
     L.ents.forEach((d, i) => {
@@ -388,7 +390,7 @@ export class Sim {
   }
 
   private touch(p: Player, x: number, y: number, hw: number, h: number) { const H = HEROES[p.hero]; return Math.abs(p.x - x) < hw + H.hw * 0.85 && p.y < y + h && p.y + H.h > y; }
-  private bounceOff(p: Player, held: number) { p.vy = held ? 15.5 : 11; p.on = -2; p.dj = 1; p.coy = 0; p.pound = 0; }
+  private bounceOff(p: Player, held: number) { p.vy = held ? 15.5 : 11; p.on = -2; p.dj = p.springs > 0 ? 2 : 1; p.coy = 0; p.pound = 0; }
 
   private entities(s: State) {
     const p = s.p, L = this.L, e = s.e, H = HEROES[p.hero];
@@ -435,7 +437,7 @@ export class Sim {
         case 'cutter': { const [cx, cy] = Sim.cutterPos(d, s.t); if (Math.hypot(p.x - cx, p.y + H.h / 2 - cy) < 0.72 + H.hw * 0.7) this.hurt(s, cx); break; }
         case 'power':
           if (!e[o + A]) { e[o + T] += DT; if (e[o + T] > (d.per ?? 20) && Math.abs(p.x - d.x) > 2.5) e[o + A] = 1; }
-          else if (this.touch(p, d.x, d.y - 0.5, 0.5, 1)) { e[o + A] = 0; e[o + T] = 0; if (d.n === 0) p.shield = 1; this.emit('power', d.x, d.y, d.n!); }
+          else if (this.touch(p, d.x, d.y - 0.5, 0.5, 1)) { e[o + A] = 0; e[o + T] = 0; if (d.n === 0) p.shield = 1; else { p.springs = SPRINGS; p.dj = 2; } this.emit('power', d.x, d.y, d.n!); }
           break;
         case 'check': if (p.cp !== i && p.x > d.x - 0.6 && Math.abs(p.x - d.x) < 1.2 && Math.abs(p.y - d.y) < 3 && (p.cp < 0 || L.ents[p.cp].x < d.x)) { p.cp = i; p.hp = Math.max(p.hp, Math.min(3, p.hp + 1)); this.emit('check', d.x, d.y, 0); } break;
         case 'pick':
