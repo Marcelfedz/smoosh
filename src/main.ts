@@ -28,6 +28,7 @@ const HINTS: Record<string, string> = {
   toad: 'Run under the big toad when it jumps. When it is out of breath, jump on it', totem: 'Every two hits the totem loses a head. Get on top when it is dizzy',
   monkey: 'Monkeys throw where you are. Keep moving and their bananas miss',
   ice: 'Ice! The light ones slide. Thud does not', snowball: 'Snowballs grow as they roll. Jump early, or let Thud slam them', penguin: 'A penguin that flops down is about to slide. Jump over it', wisp: 'Wisps only bite while they glow',
+  avalanche: 'Avalanche! Run and do not stop',
   yeti: 'Jump the snowballs. When it is dizzy, jump on its head', walrus: 'Icicles fall where you stand: keep moving. Get on its back when it is dizzy',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
@@ -101,7 +102,7 @@ function front() {
   $('#go').focus({ preventScroll: true }); on('#go', () => (begun || Q.has('unlock') ? fade(() => openMap()) : start(0))); on('#hats', hats); on('#mute', (b) => { save.mute = !save.mute; snd.mute(save.mute); keep(); b.textContent = muteLabel(); });
 }
 // The roads between levels: one board for every ten.
-const PER = 10, MAPS = ['Crumb Valley', 'Sunbaked Sands', 'Tangle Jungle'].slice(0, Math.ceil(LEVELS.length / PER)), boards: MapView[] = [];
+const PER = 10, MAPS = ['Crumb Valley', 'Sunbaked Sands', 'Tangle Jungle', 'Frostbite Peaks', 'Cogwheel Works'].slice(0, Math.ceil(LEVELS.length / PER)), boards: MapView[] = [];
 let map: MapView | null = null, page = 0, chosen = 0;
 const count = (m: number) => { let done = 0, eye = 0; for (let i = m * PER; i < Math.min(LEVELS.length, (m + 1) * PER); i++) { const d = save.done[i]; if (d) done++; for (const k of [0, 1, 2]) if ((d?.eyes ?? 0) & (1 << k)) eye++; } return { done, eye }; };
 const size = (m: number) => Math.min(PER, LEVELS.length - m * PER);
