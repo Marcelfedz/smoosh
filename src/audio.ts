@@ -66,6 +66,8 @@ export function sfx(k: string, v = 0) {
       hit(0.95, 0, 0.16); hit(1.17, 0, 0.16); hit(1.39, 5, 0.22); hit(1.72, 7, 0.3); hit(2.1, 12, 1.5); [0, 4, 7, 12, 16, 19, 24].forEach((n, i) => { const f = 1046 * 2 ** (n / 12); tone(f, f, 0.35, 0.13, 'triangle', 2.1 + i * 0.07); }); break;
     }
     case 'power': [0, 7, 12, 19].forEach((n, i) => tone(440 * 2 ** (n / 12), 440 * 2 ** ((n + 1) / 12), 0.2, 0.26, 'triangle', i * 0.055)); hiss(2400, 2, 0.3, 0.16, 0, 'bandpass', fx, 6000); break;
+    case 'spit': tone(520, 190, 0.11, 0.34, 'square'); hiss(1600, 1.2, 0.08, 0.3, 0, 'bandpass', fx, 500); break;
+    case 'splat': tone(240, 80, 0.09, 0.3, 'triangle'); hiss(700, 1.5, 0.08, 0.3); break;
     case 'powerout': tone(620, 300, 0.25, 0.25, 'triangle'); break;
     case 'shieldpop': tone(1200, 260, 0.2, 0.4, 'sine'); hiss(3200, 0.8, 0.22, 0.45, 0, 'highpass'); break;
     case 'stat': tone(700 + v * 90, 760 + v * 90, 0.06, 0.18, 'triangle'); break;

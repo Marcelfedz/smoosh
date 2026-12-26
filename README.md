@@ -19,6 +19,14 @@ A road joins the ten levels: finish one and the next padlock bursts open.
 
 ![The road](docs/road.png)
 
+## Powers
+
+- **Shield**: a bubble that takes one hit for you.
+- **Springs**: everyone jumps three times, for 12 seconds.
+- **Pepper**: hold F to spit clay that flattens enemies, for 12 seconds.
+
+They come back a while after you take them.
+
 Ten levels, three bosses, three hidden eyes per level, and hats to buy with the beads you collect.
 
 ## Play
@@ -36,6 +44,7 @@ npm run preview
 | Run | A D or arrows | Stick or d-pad |
 | Jump (hold to go higher or float) | Space, W, up | A |
 | Slam (Thud) | S, down | X |
+| Spit (with pepper) | F, J, C | B |
 | Change shape | 1 2 3, Q E | LB RB |
 | Pause | Esc | Start |
 
@@ -50,5 +59,6 @@ There are no image, model or sound files. Figures are sculpted from distance fie
 ## Tests
 
 - `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
+- `node scripts/powers.mjs` checks the rules of the powers.
 - `node scripts/play.mjs --keys` plays with a real keyboard in Chrome.
 - `node scripts/play.mjs --routes` replays the explorer's runs in the built game. Run `npm test` first.

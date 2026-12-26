@@ -42,7 +42,7 @@ class B {
   /** A wall of cracked clay, stacked in 1.4-high blocks. */
   cracked(x: number, y: number, w: number, n: number) { for (let i = 0; i < n; i++) this.add('crack', x, y + i * 1.4, { w, h: 1.4 }); return this; }
   gate(x: number, y: number, h: number, id: number, bx: number, by: number, heavy = false) { return this.add('gate', x, y, { w: 1, h, id }).add('button', bx, by, { id, heavy }); }
-  done(): Level { const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
+  done(): Level { if (this.L.ents.some((e) => e.k === 'power' && e.n === 2)) for (let i = 0; i < 6; i++) this.add('pellet', 0, -50); const g = this.L.grounds[this.L.grounds.length - 1]; this.add('goal', g.x1 - 7, g.ys[g.ys.length - 1]); this.L.end = g.x1; return this.L; }
 }
 
 function first(): Level {
@@ -111,7 +111,7 @@ function gulpo(): Level {
   g = b.gap(3); b.add('faller', g.x + 0.3, g.y, { w: 2.2 });
   o = b.g(4); g = b.gap(9); for (let i = 0; i < 3; i++) b.add('faller', g.x + 0.6 + i * 2.9, g.y + i * 0.5, { w: 2 }); b.beads(g.x + 1.6, g.y + 1.5, 3, 2.9);
   b.up(1);
-  o = b.g(11, 0, 0.6, 0); b.add('slug', o.x + 4, o.y).add('slug', o.x + 7, o.y, { v: 2.4, a: o.x + 3, b: o.x + 10 });
+  o = b.g(11, 0, 0.6, 0); b.add('slug', o.x + 4, o.y).add('slug', o.x + 7, o.y, { v: 2.4, a: o.x + 3, b: o.x + 10 }); b.power(o.x + 1.6, o.y, 'pepper'); b.hint(o.x + 1, o.y, 'pepper');
   o = b.g(9, 0, 2, 3.5); b.add('spikes', o.e, o.y + 2.4, { w: 3.4 });
   g = { ...b.gap(0) }; o = b.up(-1.1).g(3.4); b.up(1.1); b.beads(o.x - 0.2, o.y + 3.6, 4, 1.2, 0.8);
   o = b.g(8); b.check(o, 2.2); 
@@ -164,7 +164,7 @@ function steam(): Level {
   b.up(-3.5); o = b.g(8); b.add('crack', o.x + 4.4, o.y, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 1.4, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 2.8, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 4.2, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 5.6, { w: 1.3, h: 1.4 }).add('crack', o.x + 4.4, o.y + 7, { w: 1.3, h: 1.4 });
   o = b.g(14); b.beads(o.x + 1, o.y + 1, 4); b.add('fork', o.x + 5, o.y + 6).add('fork', o.x + 8, o.y + 6).add('fork', o.x + 11, o.y + 6); 
   g = b.gap(9, 1); b.add('faller', g.x + 0.8, g.y, { w: 2 }).add('faller', g.x + 3.6, g.y + 0.6, { w: 2 }).add('faller', g.x + 6.4, g.y + 1, { w: 2 }); b.beads(g.x + 1.8, g.y + 1.8, 3, 2.8);
-  o = b.g(9); b.check(o, 2); b.add('egg', o.x + 5, o.y, { a: o.x + 3.5, b: o.x + 8 });
+  o = b.g(9); b.check(o, 2); b.add('egg', o.x + 5, o.y, { a: o.x + 3.5, b: o.x + 8 }); b.power(o.x + 3, o.y, 'pepper');
   // Button upstairs, gate downstairs.
   o = b.g(18); b.box(o.x + 3, o.y + 5.6, 6, 0.8); b.add('steam', o.x + 11.5, o.y, { w: 3, h: 9.5 }); b.gate(o.e - 2, o.y, 12, 1, o.x + 5, o.y + 6.4, true); b.beads(o.x + 6.2, o.y + 7.3, 3); b.add('urchin', o.x + 6, o.y, { a: o.x + 3, b: o.x + 9 });
   g = b.gap(7); b.add('cutter', g.x + 3.5, g.y + 6, { w: 4.4, a: 0.9, per: 2.6 }); b.shelf(g.x + 2.4, g.y, 2.2);
@@ -181,7 +181,7 @@ function toaster(): Level {
   o = b.g(11); b.beads(5, 1, 5);
   o = b.g(12); b.add('burner', o.x + 2, o.y, { per: 2.4, on: 1.1 }).add('burner', o.x + 5, o.y, { per: 2.4, on: 1.1, ph: 0.33 }).add('burner', o.x + 8, o.y, { per: 2.4, on: 1.1, ph: 0.66 });
   g = b.gap(12, 2); b.add('cutter', g.x + 3, g.y + 6, { w: 4.6, a: 0.8, per: 2.4 }).add('cutter', g.x + 9, g.y + 6, { w: 4.6, a: 0.8, per: 2.4, ph: 0.5 }); b.mover(g.x + 0.6, g.y - 1, 2.6, 8, 0.6, 6.5); b.beads(g.x + 2, g.y + 1, 7, 1.3);
-  o = b.g(8); b.check(o, 2); b.add('egg', o.x + 5.5, o.y, { a: o.x + 4, b: o.x + 7.4 });
+  o = b.g(8); b.check(o, 2); b.add('egg', o.x + 5.5, o.y, { a: o.x + 4, b: o.x + 7.4 }); b.power(o.x + 3, o.y, 'pepper');
   b.up(5); b.add('steam', o.e - 1.5, o.y, { w: 2.6, h: 8 }); 
   o = b.g(10); b.box(o.x + 4, o.y + 1.02, 5.8, 7); b.beads(o.x + 4.6, o.y + 0.5, 5); 
   o = b.g(9); b.cracked(o.x + 4, o.y, 1.4, 4); b.add('urchin', o.x + 7, o.y, { a: o.x + 6, b: o.x + 8.6 });
@@ -202,7 +202,7 @@ function moon(): Level {
   o = b.g(12, 0, 0.6, 0.2); b.beads(6, 1.6, 4);
   o = b.g(10, 0, 1, 0.4); b.add('moth', o.x + 7, o.y + 4);
   g = b.gap(14, 1); for (let i = 0; i < 4; i++) b.add('faller', g.x + 1 + i * 3.3, g.y + [0, 0.8, 0.2, 0.9][i], { w: 1.9 }); b.beads(g.x + 2, g.y + 2, 4, 3.3); b.eye(g.x + 6.8, g.y + 5.4, 0);
-  o = b.g(11, 0, -0.5, 0.5); b.check(o, 2); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 10 }); b.add('moth', o.x + 9, o.y + 5);
+  o = b.g(11, 0, -0.5, 0.5); b.check(o, 2); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 10 }); b.add('moth', o.x + 9, o.y + 5); b.power(o.x + 3.2, o.y - 0.2, 'pepper');
   b.up(2.4); o = b.g(5); b.up(2.4); o = b.g(5); b.up(2.4); o = b.g(9); b.beads(o.x + 2, o.y + 1, 5); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8 });
   g = b.gap(20, -5); b.beads(g.x + 2, g.y + 7.5, 11, 1.5, 0.8); b.add('moth', g.x + 9, g.y + 4).add('peg', g.x + 13, g.y + 5.6);
   o = b.g(10, 0, 0.6, 0); b.check(o, 2); b.add('crack', o.x + 5, o.y + 0.5, { w: 1.4, h: 1.2 }); b.cracked(o.x + 5, o.y + 1.7, 1.4, 4); b.power(o.x + 3.4, o.y, 'springs'); b.beads(o.x + 1.4, o.y + 7, 4);
@@ -225,7 +225,7 @@ function clock(): Level {
   o = b.g(9); b.check(o, 2); b.add('moth', o.x + 7, o.y + 4.4);
   // Drop shaft with cracked floors: Thud goes straight down.
   g = b.gap(4, 0); b.box(g.x + 4, g.y - 9, 1.2, 14.5); for (let i = 0; i < 3; i++) b.add('crack', g.x, g.y - 0.9 - i * 3, { w: 4, h: 0.9 }); b.col(g.x + 2, g.y - 2, 2); b.col(g.x + 2, g.y - 5, 2);
-  b.x = g.x; b.y = g.y - 12; o = b.g(18); b.check(o, 7); b.add('urchin', o.x + 11, o.y, { a: o.x + 9, b: o.x + 16 }); b.beads(o.x + 8, o.y + 1, 6);
+  b.x = g.x; b.y = g.y - 12; o = b.g(18); b.check(o, 7); b.add('urchin', o.x + 11, o.y, { a: o.x + 9, b: o.x + 16 }); b.beads(o.x + 8, o.y + 1, 6); b.power(o.x + 8.2, o.y, 'pepper');
   g = b.gap(6, 5); b.add('steam', g.x + 3, g.y - 7, { w: 3.6, h: 13 }); b.col(g.x + 3, g.y, 5); b.eye(g.x + 3, g.y + 7.4, 1);
   o = b.g(10); b.add('urchin', o.x + 5, o.y, { a: o.x + 3, b: o.x + 9, v: 1.6 }); b.add('moth', o.x + 7, o.y + 5);
   g = b.gap(12); b.add('faller', g.x + 1, g.y, { w: 1.7 }).add('faller', g.x + 5, g.y + 0.8, { w: 1.7 }).add('faller', g.x + 9, g.y + 0.4, { w: 1.7 }).add('cutter', g.x + 3.8, g.y + 7, { w: 4.6, a: 0.8, per: 2.4 }).add('cutter', g.x + 7.8, g.y + 7, { w: 4.6, a: 0.8, per: 2.4, ph: 0.5 });
@@ -245,7 +245,7 @@ function chase(): Level {
   g = b.gap(6.5); b.beads(g.x, g.y + 2.4, 5, 1.5, 1.2);
   o = b.g(20, 0, -0.6, 0.4, 0); b.add('slug', o.x + 6, o.y, { a: o.x + 4, b: o.x + 9 }).add('slug', o.x + 14, o.y, { a: o.x + 11, b: o.x + 17 }); b.beads(o.x + 3, o.y + 1.4, 12, 1.3);
   g = b.gap(9, 1.4); b.add('faller', g.x + 3.4, g.y - 0.6, { w: 2.2 });
-  o = b.g(12, 0, 0.5, 0); b.check(o, 4); b.eye(o.x + 9, o.y + 4.4, 0);
+  o = b.g(12, 0, 0.5, 0); b.check(o, 4); b.eye(o.x + 9, o.y + 4.4, 0); b.power(o.x + 6, o.y + 0.5, 'pepper');
   g = b.gap(15, 2); b.add('peg', g.x + 4, g.y + 3).add('peg', g.x + 9.5, g.y + 3.8); b.add('moth', g.x + 8, g.y + 6).add('moth', g.x + 13, g.y + 5);
   o = b.g(17); b.check(o, 2); b.box(o.x + 5, o.y + 1.02, 4, 6.4); b.cracked(o.x + 11, o.y, 1.4, 5); b.beads(o.x + 5.6, o.y + 0.5, 4); b.add('urchin', o.x + 14.5, o.y, { a: o.x + 13.6, b: o.x + 16 }); b.power(o.x + 3.4, o.y, 'shield');
   g = b.gap(8, 4); b.add('steam', g.x + 4, g.y - 7, { w: 4, h: 12 }); b.add('cutter', g.x + 4, g.y + 7, { w: 3.6, a: 1, per: 2.8 }); b.col(g.x + 4, g.y - 3, 4);

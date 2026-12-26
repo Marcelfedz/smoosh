@@ -85,8 +85,9 @@ export class Stage {
       }
       case 'seesaw': { const w = d.w ?? 6, b = new THREE.Group(); const pl = new THREE.Mesh(slab(-w / 2, -0.4, w, 0.4, -1.3, 1, 0.16, 0xff7a1f, 0.05, i), plain); pl.castShadow = pl.receiveShadow = true; b.add(pl); g.add(b); add(sculpt([{ t: 'c', a: [0, -0.5, 0], b: [0, -7, 0], r: 0.32, r2: 0.6, c: K.box }, { t: 'c', a: [0, -0.35, -1.3], b: [0, -0.35, 1.15], r: 0.26, c: 0xffc531, k: 0.05 }], 0.13)); g.position.set(d.x, d.y, 0); wide = w; up = (e, o) => { b.rotation.z = e[o + X]; }; break; }
       case 'eye': { const y = new Eye(0.36); g.add(y); y.castShadow = true; up = (_e, _o, t, s) => { g.visible = !(s.eyes & (1 << d.id!)); g.position.set(d.x, d.y + Math.sin(t * 2.4) * 0.12, 0); const st = Math.floor(t * 12) / 12; g.rotation.y = Math.sin(st * 1.7) * 0.5; y.look(Math.cos(st * 3), Math.sin(st * 3)); }; break; }
+      case 'pellet': add(prop('pellet'), hot(0.7)); up = (e, o, t) => { g.visible = e[o + A] > 0; const k = 1 + Math.sin(Math.floor(t * 12) * 2.3) * 0.12; g.position.set(e[o + X], e[o + Y], 0.1); g.scale.set((e[o + VX] < 0 ? -1 : 1) * k, 2 - k, 1); g.rotation.z = Math.atan2(e[o + VY], Math.abs(e[o + VX])) * Math.sign(e[o + VX]); }; break;
       case 'power': {
-        const m = add(prop(`power${d.n}`), clay({ vertexColors: true, glow: 0.2, rough: 0.35, scale: 0.5 })), b = bubble([0x59b8ff, 0xff7ab0][d.n!]); b.scale.setScalar(0.62); g.add(b); g.position.set(d.x, d.y, 0);
+        const m = add(prop(`power${d.n}`), clay({ vertexColors: true, glow: 0.2, rough: 0.35, scale: 0.5 })), b = bubble([0x59b8ff, 0xff7ab0, 0xffa040][d.n!]); b.scale.setScalar(0.62); g.add(b); g.position.set(d.x, d.y, 0);
         up = (e, o, t) => { const k = Math.floor(t * 12) / 12, on = e[o + A] > 0, back = Math.min(1, Math.max(0, e[o + T] - (d.per ?? 20) + 0.6)); g.position.y = d.y + Math.sin(t * 2.6) * 0.1; m.visible = b.visible = on; m.rotation.y = Math.sin(k * 1.8) * 0.7; const q = on ? 1 : back; g.scale.setScalar(Math.max(0.01, q)); }; break;
       }
       case 'check': { add(prop('pole')); const f = add(prop('flag'), clay({ vertexColors: true, color: 0x9a94a8, alive: true })); f.position.set(0, 2.1, 0); g.position.set(d.x, d.y, -0.9); up = (_e, _o, t, s) => { const on = s.p.cp >= i; (f.material as THREE.MeshStandardMaterial).color.set(on ? 0xff4f8b : 0x9a94a8); f.position.y = on ? 2.1 : 0.9; f.rotation.y = on ? Math.sin(Math.floor(t * 12) * 0.7) * 0.3 : 0; f.rotation.z = on ? 0 : -0.7; }; break; }
@@ -167,7 +168,9 @@ export class Stage {
       case 'hurt': this.burst(e.x, e.y + 0.5, 12, [me], 6, 0.12); this.shake = 0.35; break;
       case 'respawn': this.burst(e.x, e.y + 0.4, 14, [me, 0xfff0d8], 5, 0.12); this.sq = -0.6; break;
       case 'check': this.burst(e.x, e.y + 2, 18, [0xff4f8b, 0xffd23f, 0x59d0ff], 5, 0.1); break;
-      case 'power': this.burst(e.x, e.y, 22, [[0x59b8ff, 0xfff6e6], [0xff4f8b, 0xc4d0de]][e.v], 6, 0.1); this.sqv += 8; break;
+      case 'power': this.burst(e.x, e.y, 22, [[0x59b8ff, 0xfff6e6], [0xff4f8b, 0xc4d0de], [0xe5342b, 0xffc531]][e.v], 6, 0.1); this.sqv += 8; break;
+      case 'spit': this.sqv += 5; this.burst(e.x, e.y, 3, [0xff5a1f, 0xffc531], 3, 0.06); break;
+      case 'splat': this.burst(e.x, e.y, 9, [0xff5a1f, 0xffc531, 0xe5342b], 5, 0.09); break;
       case 'shieldpop': this.burst(e.x, e.y + 0.6, 30, [0x59b8ff, 0xbfe4ff, 0xffffff], 9, 0.1); this.shake = 0.3; break;
       case 'pick': this.burst(e.x, e.y + 1.5, 50, C.concat(0xffd23f, 0xff4f8b, 0x59d0ff), 10, 0.14); break;
       case 'goal': this.shake = 0.35; this.burst(e.x, e.y + 1.2, 26, [me, 0xffd23f, 0xfff0d8], 7, 0.12); break;
@@ -228,6 +231,8 @@ export class Stage {
     const wy = s.done ? 0 : p.face * 0.92; this.yaw += (wy - this.yaw) * (1 - Math.exp(-dt * 16));
     this.lean += ((ground ? -p.vx * 0.022 : -p.vx * 0.014) - this.lean) * (1 - Math.exp(-dt * 12));
     this.hanging(s, x, y, dt);
+    // Pepper makes the hero smoke at the ears.
+    if (newPose && p.pepper > 0 && p.dead <= 0 && !s.done && this.tick % 3 === 0) this.bits.burst(x, y + HEROES[k].h * 0.85, 0, 2, [0xff7a3a, 0xffe0c0], 1.6, 0.06, -1e9);
     // Springs under both feet while they last; they blink before running out.
     if (!this.coils.length) this.coils = [0, 1].map(() => { const m = mesh(prop('power1')); this.scene.add(m); return m; });
     const springy = g.root.visible && p.springs > 0 && !s.done && p.swing < 0, press = ground ? 0.2 + Math.abs(Math.sin(this.walk)) * 0.1 * Math.min(1, Math.abs(p.vx) / 3) : 0.42; this.stilts += ((springy ? press : 0) - this.stilts) * (1 - Math.exp(-dt * 22)); g.root.position.y += this.stilts;

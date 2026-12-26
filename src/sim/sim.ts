@@ -4,14 +4,14 @@
  */
 export const DT = 1 / 60;
 
-export interface Input { x: number; jump: boolean; down: boolean; pick: number }
+export interface Input { x: number; jump: boolean; down: boolean; pick: number; fire?: boolean }
 export interface Ground { x0: number; x1: number; ys: number[] }
 export interface Box { x: number; y: number; w: number; h: number; one?: boolean }
 export type Kind =
   | 'mover' | 'faller' | 'crack' | 'lump' | 'gate' | 'button' | 'bounce' | 'spikes' | 'burner' | 'cutter' | 'peg' | 'steam' | 'seesaw'
   | 'bead' | 'eye' | 'power' | 'check' | 'pick' | 'goal' | 'hint'
   | 'slug' | 'egg' | 'buzz' | 'urchin' | 'moth' | 'fork'
-  | 'gulpo' | 'toaster' | 'pin' | 'toast' | 'wave' | 'chaser';
+  | 'gulpo' | 'toaster' | 'pin' | 'toast' | 'wave' | 'pellet' | 'chaser';
 export interface Ent {
   k: Kind; x: number; y: number;
   w?: number; h?: number; dx?: number; dy?: number; per?: number; ph?: number; on?: number;
@@ -23,8 +23,8 @@ export interface Level {
 }
 
 /** What an entity of kind 'power' gives, by its n. */
-export const POWERS = ['shield', 'springs'] as const;
-export const SPRINGS = 12; // seconds
+export const POWERS = ['shield', 'springs', 'pepper'] as const;
+export const SPRINGS = 12, PEPPER = 12; // seconds
 
 export const HEROES = [
   { name: 'Bop', hw: 0.4, h: 0.9, run: 8, acc: 62, jump: 15 },
@@ -35,7 +35,7 @@ export const HEROES = [
 export interface Player {
   x: number; y: number; vx: number; vy: number; hero: number; face: number; on: number; // on: -2 air, -1 static, >=0 entity
   coy: number; buf: number; dj: number; glide: number; pound: number; swing: number; ang: number; angv: number; cd: number;
-  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; rope: number; hung: number; last: number; flung: number; shield: number; springs: number; // shield: takes one hit; springs: seconds left of triple jump; flung: keeps the speed of the throw until something ends it; rope: arm length; hung: time on the peg; last: peg just left; fly: thrown by a mushroom, full height whatever the button does
+  hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; fly: number; rope: number; hung: number; last: number; flung: number; shield: number; springs: number; pepper: number; shot: number; // pepper: seconds left of spitting clay; shot: time until the next one; shield: takes one hit; springs: seconds left of triple jump; flung: keeps the speed of the throw until something ends it; rope: arm length; hung: time on the peg; last: peg just left; fly: thrown by a mushroom, full height whatever the button does
 }
 export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array; gates: number; heroes: number; beads: number; eyes: number; falls: number; done: number }
 
@@ -89,7 +89,7 @@ export class Sim {
     const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
     return {
       t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
-      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, shield: 0, springs: 0 },
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, shield: 0, springs: 0, pepper: 0, shot: 0 },
     };
   }
   clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
@@ -100,7 +100,7 @@ export class Sim {
     e[o + X] = d.x; e[o + Y] = d.y; e[o + A] = 1; e[o + VX] = d.v ?? 0;
     if (d.k === 'slug' || d.k === 'urchin') e[o + VX] = -(d.v ?? (d.k === 'slug' ? 1.6 : 1.1));
     if (d.k === 'egg') e[o + VX] = -1;
-    if (d.k === 'toast' || d.k === 'wave') e[o + A] = 0;
+    if (d.k === 'toast' || d.k === 'wave' || d.k === 'pellet') e[o + A] = 0;
     if (d.k === 'gulpo' || d.k === 'toaster') e[o + HP] = 3;
     if (d.k === 'pin') e[o + HP] = 5;
     if (d.k === 'lump') e[o + HP] = d.n ?? 1;
@@ -148,6 +148,8 @@ export class Sim {
 
     const jumpEdge = inp.jump && !p.pj, downEdge = inp.down && !p.pd;
     p.inv = Math.max(0, p.inv - DT); p.lock = Math.max(0, p.lock - DT); p.cd = Math.max(0, p.cd - DT); p.morph = Math.max(0, p.morph - DT);
+    p.shot = Math.max(0, p.shot - DT);
+    if (p.pepper > 0) { if ((p.pepper -= DT) <= 0) { p.pepper = 0; this.emit('powerout', p.x, p.y, 2); } else if (inp.fire && p.shot <= 0) this.spit(s); }
     if (p.springs > 0 && (p.springs -= DT) <= 0) { p.springs = 0; p.dj = Math.min(p.dj, 1); this.emit('powerout', p.x, p.y, 1); }
     p.buf = jumpEdge ? 0.12 : Math.max(0, p.buf - DT);
 
@@ -354,6 +356,14 @@ export class Sim {
     p.pound = 0;
   }
 
+  private spit(s: State) {
+    const p = s.p, H = HEROES[p.hero];
+    for (const i of this.active) {
+      const o = i * N; if (this.L.ents[i].k !== 'pellet' || s.e[o + A]) continue;
+      s.e[o + A] = 1; s.e[o + T] = 0; s.e[o + X] = p.x + p.face * (H.hw + 0.1); s.e[o + Y] = p.y + H.h * 0.55; s.e[o + VX] = p.face * 15 + p.vx * 0.3; s.e[o + VY] = 0.8; p.shot = 0.28; this.emit('spit', s.e[o + X], s.e[o + Y], p.face); return;
+    }
+  }
+
   /** Thud's landing: flattens anything standing close by. */
   private quake(s: State) {
     const p = s.p;
@@ -377,7 +387,7 @@ export class Sim {
   private kill(s: State, wait: number) { const p = s.p; if (p.hp > 0) p.hp--; p.dead = wait; p.swing = -1; s.falls++; }
   respawn(s: State) {
     const p = s.p, L = this.L, out = p.hp <= 0;
-    if (out) { p.hp = 3; p.shield = p.springs = 0; }
+    if (out) { p.hp = 3; p.shield = p.springs = p.pepper = 0; }
     if (p.cp >= 0) { p.x = L.ents[p.cp].x; p.y = L.ents[p.cp].y + 0.02; } else [p.x, p.y] = L.start;
     p.vx = p.vy = 0; p.on = -2; p.fly = 0; p.last = -1; p.flung = 0; p.inv = 1.2; p.dead = 0; p.pound = 0; p.glide = 0; p.swing = -1; p.lock = 0;
     L.ents.forEach((d, i) => {
@@ -437,7 +447,7 @@ export class Sim {
         case 'cutter': { const [cx, cy] = Sim.cutterPos(d, s.t); if (Math.hypot(p.x - cx, p.y + H.h / 2 - cy) < 0.72 + H.hw * 0.7) this.hurt(s, cx); break; }
         case 'power':
           if (!e[o + A]) { e[o + T] += DT; if (e[o + T] > (d.per ?? 20) && Math.abs(p.x - d.x) > 2.5) e[o + A] = 1; }
-          else if (this.touch(p, d.x, d.y - 0.5, 0.5, 1)) { e[o + A] = 0; e[o + T] = 0; if (d.n === 0) p.shield = 1; else { p.springs = SPRINGS; p.dj = 2; } this.emit('power', d.x, d.y, d.n!); }
+          else if (this.touch(p, d.x, d.y - 0.5, 0.5, 1)) { e[o + A] = 0; e[o + T] = 0; if (d.n === 0) p.shield = 1; else if (d.n === 1) { p.springs = SPRINGS; p.dj = 2; } else p.pepper = PEPPER; this.emit('power', d.x, d.y, d.n!); }
           break;
         case 'check': if (p.cp !== i && p.x > d.x - 0.6 && Math.abs(p.x - d.x) < 1.2 && Math.abs(p.y - d.y) < 3 && (p.cp < 0 || L.ents[p.cp].x < d.x)) { p.cp = i; p.hp = Math.max(p.hp, Math.min(3, p.hp + 1)); this.emit('check', d.x, d.y, 0); } break;
         case 'pick':
@@ -466,6 +476,20 @@ export class Sim {
           if (this.touch(p, e[o + X], e[o + Y], 0.5, 0.6)) this.hurt(s, e[o + X]);
           if (e[o + Y] <= this.groundTop(e[o + X])) { e[o + A] = 0; this.emit('crumb', e[o + X], e[o + Y], 0); }
           break;
+        case 'pellet': { // flies nearly straight; flattens the first foe it meets or splats on whatever is solid
+          if (!e[o + A]) break;
+          e[o + T] += DT; e[o + VY] -= 5 * DT; e[o + X] += e[o + VX] * DT; e[o + Y] += e[o + VY] * DT; const x = e[o + X], y = e[o + Y];
+          let hit = e[o + T] > 0.9 || y < this.groundTop(x);
+          if (!hit) for (const b of L.boxes) if (!b.one && x > b.x && x < b.x + b.w && y > b.y && y < b.y + b.h) hit = true;
+          if (!hit) for (const j of this.solids) { const r = this.rect(s, j); if (r && !r.one && x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h) hit = true; }
+          if (!hit) for (const j of this.active) {
+            const q = L.ents[j], w = j * N, size = FOE_SIZE[q.k], big = q.k === 'gulpo' ? GULPO : q.k === 'pin' ? PIN : null;
+            if (size && e[w + A] && Math.abs(x - e[w + X]) < size[0] + 0.25 && y > e[w + Y] - 0.2 && y < e[w + Y] + size[1] + 0.25) { this.squash(s, j); hit = true; break; }
+            if (big && e[w + S] !== 5 && Math.abs(x - e[w + X]) < big[0] && y > e[w + Y] && y < e[w + Y] + big[1]) { hit = true; break; }
+          }
+          if (hit) { e[o + A] = 0; this.emit('splat', x, y, 0); }
+          break;
+        }
         case 'wave':
           if (!e[o + A]) break;
           e[o + T] += DT; e[o + X] += e[o + VX] * DT; e[o + Y] = this.groundTop(e[o + X]);
