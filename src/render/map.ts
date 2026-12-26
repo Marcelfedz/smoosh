@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { BOSSES, type Level } from '../sim/sim.ts';
 import { Bits } from './bits.ts';
 import { boil, boilStep, clay, rng, tint } from './clay.ts';
-import { cheer, Eye, figure, hatMesh, hero, letters, mesh, padlock, prop, type Figure, type Rig } from './models.ts';
+import { cheer, Eye, figure, hatMesh, hero, letters, mesh, padlock, prop, release, type Figure, type Rig } from './models.ts';
 import { LOOKS, slab } from './world.ts';
 
 const STEP = 5.4, DOTS = 6, Z = [1.3, -1.5, 1.1, -1.4, 1.5, -1.2, 1.4, -1.5, 1.2, -0.4], RISE = 0.75, GREY = new THREE.Color(0x8d8793), DISC = [0x3f9a35, 0xd94f7c, 0x5a48c8, 0xd9622a, 0x2f9fb8, 0xb8703a, 0x2f8f4a, 0xa8488f, 0x3f86d8, 0x4a5ac0];
@@ -58,6 +58,7 @@ export class MapView {
     this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.scale.setScalar(1.25); g.root.visible = false; this.scene.add(g.root); return g; });
   }
 
+  dispose() { release(this.scene); }
   private stand(i: number) { const n = this.nodes[i].p; return new THREE.Vector3(n.x - 0.62, n.y + 0.4, n.z + 0.05); }
   /** Where the k-th stone between two levels lies: a lazy curve that steps up with the ground. */
   private stone(i: number, u: number, out: THREE.Vector3) {
