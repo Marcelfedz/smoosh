@@ -15,4 +15,5 @@ for (const gap of [3.2, 3.4, 3.6, 3.8]) for (const h of [8.6, 9.6]) { let up = 0
   for (let q = 0; q < n; q++) { const [sim, s] = world([{ x: 7.4, y: 2.6, w: 1.4, h: h + 0.8 }, { x: 8.8 + gap, y: 0, w: 1.6, h }], 9.4 + gap / 3); let wait = 0, hold = 0;
     for (let f = 0; f < 1500; f++) { if (hold > 0) hold--; else if ((s.p.wall || s.p.on !== -2) && --wait <= 0) { hold = 9 + Math.floor(rnd() * 14); wait = 9 + Math.floor(rnd() * 21); } sim.step(s, { ...none, x: s.p.wall ? 0 : s.p.kicked ? -s.p.kicked : 1, jump: hold > 0 }); if (s.p.x > 8.8 + gap && s.p.y > h - 0.1) { up++; secs += f / 60; break; } } }
   ok(`gap ${gap}, ${h} high: a person gets up ${Math.round((up / n) * 100)}% of the time, in ${(secs / Math.max(1, up)).toFixed(1)} s`, up / n > 0.9); }
+{ const [sim, s] = world([{ x: 8, y: 1.02, w: 5, h: 4 }], 6); for (let i = 0; i < 120; i++) sim.step(s, { ...none, x: 1 }); ok('Bop\'s low gaps are too low for him', s.p.x < 8); }
 process.exit(bad ? 1 : 0);

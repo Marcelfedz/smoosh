@@ -83,7 +83,7 @@ export function hero(h: number): Rig {
     eye(0.12, -0.19, 0.74, 0.4); eye(0.12, 0.19, 0.74, 0.4); foot(0x4b2c93, 1.35, -0.3); foot(0x4b2c93, 1.35, 0.3); hand(V, 1.7, -0.76, 0.42); hand(V, 1.7, 0.76, 0.42); hat.position.set(0, 1.03, 0);
   }
   body.add(hat);
-  const rig: Rig = { root, body, eyes, feet, hands, hat, height: [0.9, 1.5, 1.15, 0.95][h] };
+  const rig: Rig = { root, body, eyes, feet, hands, hat, height: [0.9, 1.5, 1.15, 1.1][h] };
   if (h === 1) rig.arm = [0, 1].map(() => { const m = mesh(once('arm', () => tint(new THREE.CylinderGeometry(0.06, 0.075, 1, 10, 3).translate(0, 0.5, 0), 0x59c43b))); m.visible = false; return m; });
   if (h === 1) rig.fist = [0, 1].map(() => { const m = mesh(once('fist', () => sculpt([{ t: 'e', p: [0, 0, 0], r: [0.15, 0.13, 0.13], c: 0x59c43b }, { t: 'c', a: [-0.08, 0.06, 0.08], b: [0.08, 0.06, 0.08], r: 0.05, c: 0x59c43b, k: 0.04 }], 0.03))); m.visible = false; return m; });
   return rig;

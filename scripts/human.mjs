@@ -21,7 +21,7 @@ if (isMainThread) {
 
 const { l, secs } = workerData, L = LEVELS[l], TEAM = L.heroes.includes(3) || L.ents.some((e) => e.k === 'pick' && e.n === 3) ? 15 : 7, sim = new Sim(L); sim.collect = false;
 let seed = 4242 + l; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
-const eyes = L.ents.filter((e) => e.k === 'eye'), H = [[0.4, 0.9], [0.34, 1.5], [0.6, 1.15], [0.4, 0.95]], idle = { x: 0, jump: false, down: false, pick: -1 };
+const eyes = L.ents.filter((e) => e.k === 'eye'), H = [[0.4, 0.9], [0.34, 1.5], [0.6, 1.15], [0.4, 1.1]], idle = { x: 0, jump: false, down: false, pick: -1 };
 // Places to stand, found by wandering.
 const spots = new Map(), pool = [], add = (s) => { const k = `${Math.floor(s.p.x / 1.2)},${Math.floor(s.p.y / 1.2)},${s.p.hero},${s.gates},${s.p.on >= 0 ? s.p.on : -1}`; if (spots.has(k)) return; const c = { s: sim.clone(s), n: 0, firm: s.p.on !== -2 }; spots.set(k, c); pool.push(c); };
 const air = new Map(); add(sim.init(TEAM));

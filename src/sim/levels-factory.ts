@@ -1,5 +1,5 @@
 /** The fifth map: five levels in the toy factory and five in the foundry. */
-import { hotMetal, overtime as lateShift, wheelhouse } from './levels-odd.ts';
+import { hotMetal, overtime as lateShift, stickWithIt, wheelhouse } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
@@ -85,21 +85,6 @@ function foundry(): Level {
   return b.done();
 }
 
-function gears(): Level {
-  const b = new B('Works Like Clockwork', 11, ALL, 90); let o: At, g: At;
-  o = b.g(11); b.beads(5, 1, 4);
-  g = b.water(20); b.wheel(g.x + 5, g.y + 0.6, 3.2, 4, 8).wheel(g.x + 14.8, g.y + 0.6, 3.2, 4, -8); b.add('cutter', g.x + 10, g.y + 9, { w: 3.6, a: 0.9, per: 2.8 });
-  o = b.g(10); b.check(o, 2); b.add('press', o.x + 6, o.y, { h: 4 });
-  b.up(3); o = b.g(8); b.up(3); o = b.g(10); b.check(o, 2); b.add('mouse', o.x + 7, o.y, { a: o.x + 4, b: o.x + 9.4 });
-  b.pegs(4, 5.2, -3, -0.2); b.add('drone', b.x - 12, b.y + 11, { a: b.x - 20, b: b.x - 4 }); b.shelf(b.x - 9.6, b.y - 2.6, 2.4); b.eye(b.x - 8.4, b.y - 1.8, 0);
-  o = b.g(14); b.check(o, 2); b.cracked(o.x + 5, o.y, 1.4, 8); b.tunnel(o.x + 8, o.y, 4, 9);
-  g = b.gap(10, 5); b.wheel(g.x + 5, g.y + 2.6, 3.4, 5, 9); b.eye(g.x + 5, g.y + 9.2, 1);
-  o = b.g(16); b.check(o, 1.4); b.belt(o.x + 3, o.y, 11, -3.8); b.add('press', o.x + 6, o.y, { h: 4 }).add('press', o.x + 11, o.y, { h: 4, ph: 0.45 });
-  g = b.water(9); b.add('seesaw', g.x + 4.5, g.y, { w: 6 }); b.eye(g.x + 4.5, g.y + 4.7, 2);
-  b.g(18);
-  return b.done();
-}
-
 function robot(): Level {
   const b = new B('The Big Robot', 11, ALL, 150); let o: At, g: At;
   o = b.g(12); b.beads(5, 1, 5);
@@ -116,4 +101,4 @@ function robot(): Level {
   return b.done();
 }
 
-export const FACTORY: Level[] = [clockin(), belts(), wheelhouse(), stampede(), cuckoo(), foundry(), hotMetal(), gears(), lateShift(), robot()];
+export const FACTORY: Level[] = [clockin(), belts(), wheelhouse(), stampede(), cuckoo(), foundry(), hotMetal(), stickWithIt(), lateShift(), robot()];
