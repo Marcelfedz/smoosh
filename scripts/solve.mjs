@@ -28,7 +28,7 @@ if (isMainThread) {
   process.exit(bad ? 1 : 0);
 }
 
-const { l, secs, eyes, ban, nokey } = workerData, L = ban >= 0 && LEVELS[l].ents.some((e) => e.k === 'pick' && e.n === ban) ? { ...LEVELS[l], ents: LEVELS[l].ents.map((e) => (e.k === 'pick' && e.n === ban ? { ...e, y: -500 } : e)) } : nokey < 0 ? LEVELS[l] : { ...LEVELS[l], ents: LEVELS[l].ents.map((e) => (e.k === 'key' && e.id === nokey ? { ...e, y: -500 } : e)) },  sim = new Sim(L); sim.collect = false;
+const { l, secs, eyes, ban, nokey } = workerData, L = ban >= 0 && (LEVELS[l].heroes[0] === ban || LEVELS[l].ents.some((e) => e.k === 'pick' && e.n === ban)) && LEVELS[l].heroes.some((h) => h !== ban) ? { ...LEVELS[l], heroes: LEVELS[l].heroes.filter((h) => h !== ban), ents: LEVELS[l].ents.map((e) => (e.k === 'pick' && e.n === ban ? { ...e, y: -500 } : e)) } : nokey < 0 ? LEVELS[l] : { ...LEVELS[l], ents: LEVELS[l].ents.map((e) => (e.k === 'key' && e.id === nokey ? { ...e, y: -500 } : e)) },  sim = new Sim(L); sim.collect = false;
 let seed = 12345 + l; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 const bossIdx = L.ents.findIndex((e) => e.k in BOSSES);
 const start = Date.now(), cells = new Map(), keys = [], seenEyes = [0, 0, 0];

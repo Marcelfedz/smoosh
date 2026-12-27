@@ -185,3 +185,18 @@ export function iceHouse(): Level {
   b.add('penguin', 48, 0, { a: 43, b: 54 }); b.shelf(54, 2.6, 3); b.eye(55.5, 4.4, 0); b.beads(42, 1, 4, 2); b.add('urchin', 18, 14, { a: 13, b: 23, h: 1 }); b.eye(9, 14.8, 1); b.beads(14, 15, 4, 2); b.shelf(18.6, 9.6, 2.6); b.eye(19.9, 11.6, 2);
   return b.finish(54, 14);
 }
+
+/** Foundry tower: three shafts only Tack can climb, and on every floor between them a job for somebody else. */
+export function stickWithIt(): Level {
+  const b = new B('Stick With It', 11, FOUR, 100); b.g(40); b.L.start = [9, 0]; b.walls(6, 34, 0, 40); b.hint(12, 0, 'climb');
+  const shaft = (x: number, y: number) => { b.box(x, y + 2.6, 1.4, 7.4); const l = x < 20 ? 6.6 : x + 2, r = x < 20 ? x - 0.6 : 33.4; for (let i = 0; i < 4; i++) b.beads(i % 2 ? l : r, y + 2.6 + i * 1.8, 1); };
+  // Ground floor: Bop's crawl under the machine, then up on the right.
+  b.box(15, 1.02, 7, 7.98); b.beads(16, 0.5, 6); b.shelf(10.6, 2.6, 2.8); b.eye(12, 4.6, 0); b.add('mouse', 25, 0, { a: 23, b: 27 }); b.L.ents.push({ k: 'check', x: 28, y: 0 }); b.hint(26.4, 0, 'tackwall'); shaft(29, 0); b.box(6, 9, 23, 1);
+  // First floor, to the left: Thud's wall and a drone.
+  b.L.ents.push({ k: 'check', x: 27, y: 10 }); b.add('drone', 21, 14.8, { a: 17.6, b: 26 }); b.cracked(15, 10, 1.4, 4); b.shelf(19, 11.8, 2.8); b.eye(20.4, 13.6, 1); b.L.ents.push({ k: 'check', x: 12.6, y: 10 }); shaft(9.6, 10); b.add('wisp', 7.8, 16, { per: 3.2 });
+  // Second floor, to the right: a pit of spikes to swing across. Its bottom closes the floor below.
+  b.box(11, 16, 23, 1).box(11, 17, 6.5, 3).box(28, 17, 6, 3); b.add('spikes', 17.6, 17, { w: 10.3 }); b.L.ents.push({ k: 'check', x: 12.8, y: 20 }); b.add('peg', 20, 24.4).add('peg', 25, 24.4); b.beads(21.4, 25.2, 3, 1, 0.4); b.L.ents.push({ k: 'check', x: 28.6, y: 20 }); shaft(29, 20); b.add('burner', 32.2, 20, { per: 2.8, on: 1 });
+  // The top: two presses before the arch.
+  b.box(6, 29, 23, 1); b.L.ents.push({ k: 'check', x: 27, y: 30 }); b.add('press', 22, 30, { h: 4 }).add('press', 17.6, 30, { h: 4, ph: 0.4 }); b.beads(15, 31, 5, 2); b.shelf(23.6, 33, 2.6); b.eye(24.9, 35, 2);
+  return b.finish(10, 30);
+}

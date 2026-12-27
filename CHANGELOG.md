@@ -2,6 +2,10 @@
 
 Versions are x.y.z: x for a new stage of the game, y for something new to play or use, z for fixes. Every merged pull request gets a tag.
 
+## 1.2.0
+
+Stick With It, a tower with a job for each hero
+
 ## 1.1.0
 
 Tack, a fourth hero who sticks to walls

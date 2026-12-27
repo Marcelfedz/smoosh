@@ -41,7 +41,7 @@ export const HEROES = [
   { name: 'Bop', hw: 0.4, h: 0.9, run: 8, acc: 62, jump: 15 },
   { name: 'Noodle', hw: 0.34, h: 1.5, run: 6.8, acc: 48, jump: 17 },
   { name: 'Thud', hw: 0.6, h: 1.15, run: 5.6, acc: 36, jump: 12.6 },
-  { name: 'Tack', hw: 0.4, h: 0.95, run: 7.4, acc: 56, jump: 15 },
+  { name: 'Tack', hw: 0.4, h: 1.1, run: 7.4, acc: 56, jump: 15 },
 ] as const;
 
 // wall: side Tack is stuck to (-1, 0, 1); kicked: side he left last, no use again until he touches another wall or the floor; stuck: seconds on this wall
