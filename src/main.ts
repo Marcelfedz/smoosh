@@ -110,6 +110,8 @@ let map: MapView | null = null, page = 0, chosen = 0;
 const count = (m: number) => { let done = 0, eye = 0; for (let i = m * PER; i < Math.min(LEVELS.length, (m + 1) * PER); i++) { const d = save.done[i]; if (d) done++; for (const k of [0, 1, 2]) if ((d?.eyes ?? 0) & (1 << k)) eye++; } return { done, eye }; };
 const size = (m: number) => Math.min(PER, LEVELS.length - m * PER);
 const progress = (m: number) => { const c = count(m), all = size(m); return `<span class="bar"><i style="width:${(c.done / all) * 100}%"></i></span><small>${open(m * PER) ? `${c.done}/${all} levels · ${c.eye}/${all * 3} eyes` : `Finish level ${m * PER}`}</small>`; };
+/** The levels of a map as numbers to click: green when finished, with a gold rim when its three eyes are found. */
+const numbers = (m: number, at: number) => `<nav class="lv" aria-label="${MAPS[m]}">${Array.from({ length: size(m) }, (_, k) => { const i = m * PER + k, d = save.done[i]; return `<button data-l="${i}" class="${d ? 'done' : ''}${d?.eyes === 7 ? ' all' : ''}${i === at ? ' on' : ''}" ${open(i) ? '' : 'disabled'} title="${LEVELS[i].name}" aria-label="Level ${i + 1}, ${LEVELS[i].name}">${i + 1}</button>`; }).join('')}</nav>`;
 /** at: where the hero stands. to: the level to walk to next; unlock: show its padlock break, on the next board if that is where it is. */
 function openMap(o: { at?: number; to?: number; unlock?: boolean; arrive?: boolean } = {}) {
   const ready = LEVELS.findIndex((_, i) => open(i) && !save.done[i]), at = o.at ?? (ready < 0 ? LEVELS.length - 1 : ready), over = o.to !== undefined && Math.floor(o.to / PER) !== Math.floor(at / PER);
@@ -133,15 +135,22 @@ let atlas: AtlasView | null = null;
 function openAtlas(unlock?: number) {
   atlas ??= new AtlasView(MAPS.map((_, m) => LEVELS.slice(m * PER, (m + 1) * PER)), stage.scene.environment); mode = 'atlas'; route = null; stage.hideMenu(); snd.tension(false); snd.play(0); const at = unlock !== undefined ? unlock - 1 : page;
   atlas.set({ open: (m) => open(m * PER), done: (m, k) => !!save.done[m * PER + k], at, hero: st?.p.hero ?? 0, hat: save.hat, closed: unlock }); let done = 0, eye = 0; MAPS.forEach((_, m) => { const c = count(m); done += c.done; eye += c.eye; });
-  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="total"><h1>All maps</h1><p>${done}/${LEVELS.length} levels · ${eye}/${LEVELS.length * 3} hidden eyes</p></div>${MAPS.map((n, m) => `<button class="tag" data-m="${m}" ${unlock === undefined && open(m * PER) ? '' : 'disabled'}><b>${n}</b>${progress(m)}</button>`).join('')}`;
-  on('#home', () => fade(front)); on('.tag', (b) => visit(Number(b.dataset.m), true)); 
+  ui.innerHTML = `<div class="hud"><div class="tl"><button class="b" id="home" style="font-size:.95rem">Home</button></div><div class="tr"><span class="bead d">${save.beads}</span></div></div><div class="total"><h1>All maps</h1><p>${done}/${LEVELS.length} levels · ${eye}/${LEVELS.length * 3} hidden eyes</p></div>${MAPS.map((n, m) => `<div class="spot"><button class="tag" data-m="${m}" ${unlock === undefined && open(m * PER) ? '' : 'disabled'}><b>${n}</b>${progress(m)}</button>${unlock === undefined && open(m * PER) ? numbers(m, -1) : ''}</div>`).join('')}<div class="card" hidden></div>`; picked = -1;
+  on('#home', () => fade(front)); on('.tag', (b) => visit(Number(b.dataset.m), true)); on('.lv button', (b) => point(Number(b.dataset.l)));
   atlas.on = (e, i) => {
     if (e === 'hop') snd.sfx('jump', 0); if (e === 'land') snd.sfx('land', 14); if (e === 'shake') snd.sfx('creak'); if (e === 'unlock') { snd.sfx('smash'); snd.sfx('pick'); toastMsg(`${MAPS[i]} is open!`); }
-    if (e === 'ready') { if (unlock !== undefined) { setTimeout(() => { if (mode === 'atlas') fade(() => openMap({ at: i * PER, arrive: true })); }, 700); return; } if (entering) { entering = false; turn(i); } else tag(i); }
+    if (e === 'ready') { if (unlock !== undefined) { setTimeout(() => { if (mode === 'atlas') fade(() => openMap({ at: i * PER, arrive: true })); }, 700); return; } if (entering) { entering = false; turn(i); } else if (picked < 0) tag(i); }
   };
   if (unlock !== undefined) atlas.unlock(unlock); else tag(at);
 }
-let entering = false;
+let entering = false, picked = -1;
+/** A number on the table: shows that level, ready to play. Clicking it again plays it. */
+function point(i: number) {
+  if (mode !== 'atlas' || entering || !open(i)) return; if (i === picked) { start(i); return; }
+  picked = i; snd.sfx('stat', (i % PER) * 1.4); ui.querySelectorAll<HTMLElement>('.lv button').forEach((b) => b.classList.toggle('on', Number(b.dataset.l) === i)); const m = Math.floor(i / PER); if (m !== atlas!.at) visit(m);
+  const l = LEVELS[i], d = save.done[i], e = ui.querySelector<HTMLElement>('.card')!; e.hidden = false;
+  e.innerHTML = `<div><small>Level ${i + 1}</small><h2>${l.name}</h2><span>${eyes(d?.eyes ?? 0)}${d ? ` best ${mmss(d.time)}` : ' not finished yet'}</span></div><button class="b big" id="pl" data-f>Play</button>`; on('#pl', () => start(i));
+}
 const tag = (i: number) => ui.querySelector<HTMLElement>(`.tag[data-m="${i}"]`)?.focus({ preventScroll: true });
 /** Hops to a map; go: and straight into it. */
 function visit(i: number, go = false) {
@@ -150,13 +159,13 @@ function visit(i: number, go = false) {
   entering = go; atlas.walk(i);
 }
 $('#c').addEventListener('click', (e) => { if (mode !== 'atlas' || !atlas) return; const i = atlas.pick((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); if (i >= 0) visit(i, true); });
-function atlasFrame(dt: number) { atlas!.frame(dt, innerWidth / innerHeight); ui.querySelectorAll<HTMLElement>('.tag').forEach((e, i) => { const [x, y] = atlas!.label(i); e.style.left = `${x * 100}%`; e.style.top = `${y * 100}%`; e.classList.toggle('on', i === atlas!.at); }); }
+function atlasFrame(dt: number) { atlas!.frame(dt, innerWidth / innerHeight); ui.querySelectorAll<HTMLElement>('.spot').forEach((e, i) => { const [x, y] = atlas!.label(i); e.style.left = `${x * 100}%`; e.style.top = `${y * 100}%`; e.firstElementChild!.classList.toggle('on', i === atlas!.at); }); }
 /** Opens another board where there is something to do on it. */
 function turn(m: number) { const from = m * PER, to = Math.min(LEVELS.length, from + PER); let at = from; for (let i = from; i < to; i++) if (open(i)) { at = i; if (!save.done[i]) break; } fade(() => openMap({ at })); }
 function card() {
   const e = ui.querySelector<HTMLElement>('.card'); if (!e) return; const l = LEVELS[chosen], d = save.done[chosen]; e.hidden = false;
-  e.innerHTML = `<button class="b" id="pv" aria-label="Previous level" ${chosen > 0 ? '' : 'disabled'}>◀</button><div><small>Level ${chosen + 1}</small><h2>${l.name}</h2><span>${eyes(d?.eyes ?? 0)}${d ? ` best ${mmss(d.time)}` : ' not finished yet'}</span></div><button class="b big" id="pl" data-f>Play</button><button class="b" id="nv" aria-label="Next level" ${chosen < LEVELS.length - 1 && open(chosen + 1) ? '' : 'disabled'}>▶</button>`;
-  on('#pl', () => start(chosen)); on('#pv', () => choose(chosen - 1)); on('#nv', () => choose(chosen + 1)); $('#pl').focus({ preventScroll: true });
+  e.innerHTML = `${numbers(page, chosen)}<button class="b" id="pv" aria-label="Previous level" ${chosen > 0 ? '' : 'disabled'}>◀</button><div><small>Level ${chosen + 1}</small><h2>${l.name}</h2><span>${eyes(d?.eyes ?? 0)}${d ? ` best ${mmss(d.time)}` : ' not finished yet'}</span></div><button class="b big" id="pl" data-f>Play</button><button class="b" id="nv" aria-label="Next level" ${chosen < LEVELS.length - 1 && open(chosen + 1) ? '' : 'disabled'}>▶</button>`;
+  on('#pl', () => start(chosen)); on('#pv', () => choose(chosen - 1)); on('#nv', () => choose(chosen + 1)); on('.lv button', (b) => { const i = Number(b.dataset.l); if (i === chosen) start(i); else choose(i); }); $('#pl').focus({ preventScroll: true });
 }
 function choose(i: number) {
   if (!map || map.busy || i < 0 || i >= LEVELS.length) return; const first = page * PER;

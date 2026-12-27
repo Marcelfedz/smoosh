@@ -69,7 +69,7 @@ export class AtlasView {
       t.shake = Math.max(0, t.shake - dt * 1.3); t.pop = Math.max(0, t.pop - dt * 1.6); t.lock.rotation.z = t.shake > 0 ? Math.sin(this.t * 42) * 0.22 : 0; const q = 1 + Math.sin((1 - t.pop) * 20) * t.pop * 0.12 + (i === this.at && !this.hop ? Math.sin(k * 4) * 0.008 : 0); t.group.scale.set(q, 2 - q, q);
       const c = 0.34 + 0.66 * t.open; t.mat.color.setRGB(c, c, c * (t.open ? 1 : 1.12)); t.bosses.forEach((b, j) => { b.o.visible = !!t.open; if (fresh) b.o.rotation.z = b.o.scale.y > 0.1 ? Math.sin(k * 3 + j) * 0.05 : 0; });
     });
-    this.bits.frame(dt); const need = this.span + 4.2, d = Math.max(17, need / (2 * Math.tan(Math.PI / 12) * Math.max(0.6, aspect))); this.cam.aspect = aspect; this.mid.set(0, 0, 0.55); this.cam.position.set(0, d * 0.62, d * 0.79); this.cam.lookAt(this.mid); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); this.focus = d;
+    this.bits.frame(dt); const need = this.span + 4.2, d = Math.max(17, need / (2 * Math.tan(Math.PI / 12) * Math.max(0.6, aspect))); this.cam.aspect = aspect; this.mid.set(0, 0, 2.3); /* the maps sit high, to leave room for their levels and the card */ this.cam.position.set(0, d * 0.62, d * 0.79 + 1.75); this.cam.lookAt(this.mid); this.cam.updateProjectionMatrix(); this.cam.updateMatrixWorld(); this.focus = d;
   }
   /** Where on the screen (0..1) the label of a map goes, just under its front edge. */
   label(i: number): [number, number] { const p = this.tiles[i].p; this.v.set(p.x, -0.7, p.z + D / 2 + 0.35).project(this.cam); return [(this.v.x + 1) / 2, (1 - this.v.y) / 2]; }
