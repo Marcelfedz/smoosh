@@ -5,6 +5,7 @@ import './style.css';
 import * as THREE from 'three';
 import { BOSSES, DT, HP, N, S, PEPPER, Sim, SPRINGS, type Ent, type Input, type State } from './sim/sim.ts';
 import { LEVELS } from './sim/levels.ts';
+import { version } from '../package.json';
 import { chores, HATS } from './render/models.ts';
 import { AtlasView } from './render/atlas.ts';
 import { MapView } from './render/map.ts';
@@ -101,7 +102,7 @@ const muteLabel = () => (save.mute ? 'Sound off' : 'Sound on');
 function front() {
   mode = 'front'; trying = -1; ui.classList.remove('dressing'); snd.tension(false); snd.play(0); route = null; load(0); stage.front(true); stage.hat(save.hat);
   const begun = Object.keys(save.done).length > 0;
-  ui.innerHTML = `<div class="front"><button class="b big" id="go" data-f>Play</button><button class="b" id="hats">Hats</button><button class="b" id="mute">${muteLabel()}</button></div><p class="keys">One lump of clay, three shapes. <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jump, <kbd>S</kbd> slam, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change shape</p>`;
+  ui.innerHTML = `<div class="front"><button class="b big" id="go" data-f>Play</button><button class="b" id="hats">Hats</button><button class="b" id="mute">${muteLabel()}</button></div><p class="keys">One lump of clay, three shapes. <kbd>A</kbd> <kbd>D</kbd> run, <kbd>Space</kbd> jump, <kbd>S</kbd> slam, <kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> change shape</p><small class="ver">v${version}</small>`;
   $('#go').focus({ preventScroll: true }); on('#go', () => (begun || Q.has('unlock') ? fade(() => openMap()) : start(0))); on('#hats', hats); on('#mute', (b) => { save.mute = !save.mute; snd.mute(save.mute); keep(); b.textContent = muteLabel(); });
 }
 // The roads between levels: one board for every ten.

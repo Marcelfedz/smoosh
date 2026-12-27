@@ -1,7 +1,7 @@
 {
   "name": "smoosh",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "A claymation platformer: one lump of plasticine, three heroes, ten levels",
   "type": "module",
   "scripts": {

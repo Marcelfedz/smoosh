@@ -58,3 +58,4 @@ h1,h2,.d { font-family:'Bowlby One',Impact,sans-serif; font-weight:400; line-hei
 @media (max-height:560px) { #ui .lv button { height:1.5rem; font-size:.75rem; } }
 .total ~ .card { bottom:1.6vh; padding:.6rem 1.2rem .75rem; }
 @media (max-width:1400px) { .tag b { font-size:.86rem; } }
+.ver { position:absolute; right:14px; bottom:10px; color:#fff8ea; opacity:.7; font-size:.8rem; }
