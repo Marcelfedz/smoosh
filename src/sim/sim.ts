@@ -363,6 +363,8 @@ export class Sim {
       if (y + h - p.y < 0.3 && p.vy <= 0) return;
       // A head clipping a corner while jumping is a ceiling, not a wall.
       if (p.vy > 0 && p.y + H.h - y < 0.3) return;
+      // Same while falling, right after growing into a taller hero under a ceiling: he goes down, never out through the side.
+      if (p.y + H.h - y < 0.3 && Math.min(p.x + hw - x, x + w - p.x + hw) > 0.4) { p.y = y - H.h; return; }
       const d = i >= 0 ? this.L.ents[i] : null;
       if (d && d.k === 'crack' && p.hero === 2 && Math.abs(p.vx) > 3.6) { this.smash(s, i); p.vx *= 0.7; return; }
       const into = p.x < x + w / 2 ? p.vx > 0 : p.vx < 0; p.x = p.x < x + w / 2 ? x - hw : x + w + hw;

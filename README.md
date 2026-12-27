@@ -69,6 +69,7 @@ There are no image, model or sound files. Figures are sculpted from distance fie
 - `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
 - `node scripts/creatures.mjs` checks enemies, dangers and the later bosses one by one.
 - `node scripts/human.mjs` checks that a person with imperfect timing can get every hidden eye, and `node scripts/solve.mjs --nokey=1` that a level cannot be finished without its key.
+- `node scripts/jumps.mjs` plays every level at random and reports any sudden leap across the screen.
 - `node scripts/beads.mjs` takes every bead of every level, `node scripts/flow.mjs` checks that rows of beads follow a real jump.
 - `node scripts/memory.mjs` checks that nothing piles up on the graphics card.
 - `node scripts/powers.mjs` checks the rules of the powers.
