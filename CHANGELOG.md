@@ -1,0 +1,7 @@
+# Changelog
+
+Versions are x.y.z: x for a new stage of the game, y for something new to play or use, z for fixes. Every merged pull request gets a tag.
+
+## 1.0.0
+
+Fifty levels on five maps with eleven bosses, three heroes, three powers, hats, 150 hidden eyes, and an overview to reach any level in two clicks (pull requests 1 to 37).
