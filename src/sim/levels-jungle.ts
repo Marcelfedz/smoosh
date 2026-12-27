@@ -1,5 +1,5 @@
 /** The third map: five levels on the jungle floor and five through the ruins. */
-import { canopy as giantTree, temple } from './levels-odd.ts';
+import { canopy as giantTree, temple, highWater } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
@@ -111,24 +111,6 @@ function garden(): Level {
   return b.done();
 }
 
-function moonlit(): Level {
-  const b = new B('The Long Way Round', 7, ALL, 100); let o: At, g: At;
-  o = b.g(12); b.beads(5, 1, 5);
-  b.crocs(3, 3.6, 3.8); b.add('buzz', b.x - 6, b.y + 3, { dx: 4 });
-  o = b.g(11); b.check(o, 2); b.add('snapper', o.x + 5, o.y); b.add('frog', o.x + 9, o.y, { a: o.x + 7.4, b: o.x + 10.4 });
-  b.pegs(4, 5.2, 2, 0.4); b.add('cutter', b.x - 12, b.y + 9, { w: 3.4, a: 0.9, per: 2.8 });
-  o = b.g(9); b.check(o, 2); b.cracked(o.x + 5, o.y, 1.4, 7);
-  b.wind(b.x - 1, b.y - 4, 22, 14, 4.6); g = b.gap(20, -2); b.arc('float', g.x, g.y, 9, 20, -2, 4.6); b.add('moth', g.x + 12, g.y + 5.5); b.shelf(g.x + 9, g.y - 4, 2.4); b.eye(g.x + 10.2, g.y - 3.2, 0);
-  o = b.g(14); b.check(o, 2); b.tunnel(o.x + 4, o.y, 5, 7); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 11, o.y, true);
-  g = b.water(13, [3, 10]); b.mover(g.x + 0.6, g.y, 2.2, 4, 1, 3.8); b.mover(g.x + 10.2, g.y, 2.2, -4, 1, 3.8); b.eye(g.x + 6.5, g.y + 5, 1);
-  o = b.g(11); b.check(o, 2); b.shelf(o.x + 4, o.y + 3.4, 2.4); b.add('monkey', o.x + 5.2, o.y + 3.4, { h: 1 }); b.add('urchin', o.x + 8, o.y, { a: o.x + 6.4, b: o.x + 10 });
-  g = b.gap(8, 4); b.add('bounce', g.x + 4, g.y - 1.6, { v: 24 }); b.shelf(g.x + 2.9, g.y - 1.6, 2.2); b.beads(g.x + 4, g.y + 3, 1);
-  o = b.g(9); b.check(o, 2); b.power(o.x + 4, o.y, 'shield'); 
-  b.fallers(3, 1.8, 3.2, [0, 0.8]); b.eye(b.x - 5.2, b.y + 5, 2);
-  b.g(18);
-  return b.done();
-}
-
 function totem(): Level {
   const b = new B('The Totem', 7, ALL, 130); let o: At, g: At;
   o = b.g(12); b.beads(5, 1, 5);
@@ -146,4 +128,4 @@ function totem(): Level {
   return b.done();
 }
 
-export const JUNGLE: Level[] = [welcome(), crossing(), monkeys(), giantTree(), toad(), ruins(), garden(), temple(), moonlit(), totem()];
+export const JUNGLE: Level[] = [welcome(), crossing(), monkeys(), giantTree(), toad(), ruins(), garden(), temple(), highWater(), totem()];

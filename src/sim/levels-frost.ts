@@ -1,5 +1,5 @@
 /** The fourth map: five levels up the snowy slopes and five in the cave under the ice. */
-import { icefall, wrongWay } from './levels-odd.ts';
+import { icefall, wrongWay, iceHouse } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
@@ -125,22 +125,6 @@ function echoes(): Level {
   return b.done();
 }
 
-function lake(): Level {
-  const b = new B('The Frozen Lake', 9, ALL, 85); let o: At, g: At;
-  o = b.g(11); b.beads(5, 1, 4);
-  g = b.water(8, [4]); b.arc('double', g.x, g.y, 5, 8);
-  o = b.rink(9, 0.6); b.add('penguin', o.x + 5, o.y, { a: o.x + 3, b: o.x + 7.4 }); g = b.water(5); b.arc('hop', g.x, g.y, 4, 5); o = b.rink(7, 0.6); g = b.water(5); b.arc('hop', g.x, g.y, 4, 5); o = b.rink(9, 0.6); b.check(o, 1); b.add('wisp', o.x + 6, o.y + 0.2);
-  g = b.water(16, [4.6, 11.4]); b.add('peg', g.x + 4.4, g.y + 4.3).add('peg', g.x + 10.8, g.y + 4.4); b.shelf(g.x + 6.6, g.y - 0.2, 2.2); b.eye(g.x + 6, g.y + 5.6, 0);
-  o = b.g(12); b.check(o, 2); b.cracked(o.x + 5, o.y, 1.4, 8); b.add('urchin', o.x + 9, o.y, { a: o.x + 7.6, b: o.x + 11 });
-  g = b.water(11, [2.6, 8.6]); b.mover(g.x + 1, g.y, 2.4, 6.4, 0, 4.6); b.beads(g.x + 2, g.y + 1.2, 6, 1.4);
-  o = b.g(14); b.check(o, 2); b.tunnel(o.x + 4.4, o.y, 7, 3); b.add('penguin', o.x + 8, o.y + 4.02, { a: o.x + 6, b: o.x + 10 }); b.L.ents[b.L.ents.length - 1].k = 'urchin'; b.L.ents[b.L.ents.length - 1].h = 1; b.eye(o.x + 7.6, o.y + 7, 1); b.shelf(o.x + 0.6, o.y + 2.6, 1.8);
-  b.crocs(1, 3); o = b.rink(10, 0.8); b.add('fork', o.x + 5, o.y + 6); 
-  g = b.water(9, [4.5]); b.add('seesaw', g.x + 4.5, g.y, { w: 6 }); 
-  o = b.g(9); b.check(o, 2); b.power(o.x + 4, o.y, 'springs'); b.shelf(o.x + 5.6, o.y + 6.6, 2.6); b.eye(o.x + 6.9, o.y + 7.4, 2);
-  b.g(18);
-  return b.done();
-}
-
 function walrus(): Level {
   const b = new B('Old Man Walrus', 9, ALL, 120); let o: At, g: At;
   o = b.g(12); b.beads(5, 1, 5);
@@ -157,4 +141,4 @@ function walrus(): Level {
   return b.done();
 }
 
-export const FROST: Level[] = [first(), wrongWay(slopes()), avalanche(), village(), yeti(), under(), echoes(), lake(), icefall(), walrus()];
+export const FROST: Level[] = [first(), wrongWay(slopes()), avalanche(), village(), yeti(), under(), echoes(), iceHouse(), icefall(), walrus()];

@@ -156,3 +156,32 @@ export function overtime(): Level {
 
 /** Snow, from right to left. */
 export const wrongWay = (slopes: Level): Level => { const L = mirror(slopes, 'The Wrong Way'); const s = L.start; L.ents.push({ k: 'hint', x: s[0] - 3, y: s[1], text: 'left' }); return L; };
+
+/** Ruins: taking the first key wakes the river. Three doors to open with the water at your heels. */
+export function highWater(): Level {
+  const b = new B('High Water', 7, ALL, 100); b.g(56); b.L.start = [9, 0]; const y = storeys(b, 6, 50, 3, 7); b.add('tide', 0, -3.2, { a: 3.4, dy: 19, v: 0.25 });
+  // The key hangs over the entrance, the door is by the stairs.
+  b.hint(12, 0, 'keys'); b.shelf(15, 2.2, 3).shelf(19.4, 4, 3); b.key(21, 4, 1); b.beads(15.6, 3.1, 3); b.add('frog', 30, 0, { a: 26, b: 34 }); b.beads(25, 1, 5, 2); b.door(37, 0, 6, 1); b.shelf(29, 2.6, 2.8); b.eye(30.4, 4.4, 0);
+  // Bop's crawl, with the key halfway.
+  b.L.ents.push({ k: 'check', x: 42, y: y[1] }); b.box(25, y[1] + 1.02, 11, 4.98); b.beads(26, y[1] + 0.5, 3); b.key(30.5, y[1] - 0.4, 2); b.beads(33, y[1] + 0.5, 2); b.door(16, y[1], 6, 2); b.add('snapper', 21, y[1], { h: 1 });
+  // Up the steam for the last one, and through the wall.
+  b.L.ents.push({ k: 'check', x: 14, y: y[2] }); b.cracked(19, y[2], 1.4, 4); b.add('steam', 26, y[2], { w: 3, h: 5 }); b.shelf(28.6, y[2] + 3.4, 3); b.key(30, y[2] + 3.4, 3); b.beads(33, y[2] + 1, 3); b.door(39, y[2], 6, 3); b.eye(22.4, y[2] + 3.4, 1);
+  b.L.ents.push({ k: 'check', x: 42, y: y[3] }); b.add('monkey', 34, y[3], { h: 1 }); b.beads(22, y[3] + 1, 5, 2); b.shelf(24, y[3] + 2.8, 3); b.eye(25.5, y[3] + 4.8, 2);
+  return b.finish(12, y[3]);
+}
+
+/** Ice cave: one tall shaft in the middle, with rooms on both sides that open one another. */
+export function iceHouse(): Level {
+  const b = new B('The Ice House', 9, ALL, 120); b.g(66); b.L.start = [33, 0]; b.walls(6, 60, 0, 28); for (const y of [6, 13]) b.box(6, y, 22, 1).box(38, y, 22, 1);
+  b.hint(35, 0, 'keys'); b.add('steam', 33, 0, { w: 3.4, h: 17 }); b.col(33, 3, 9);
+  // Right, one floor up: over the ice for the first key.
+  b.L.ents.push({ k: 'check', x: 39.4, y: 7 }); b.add('ice', 42, 7, { w: 12 }); b.add('penguin', 48, 7, { a: 44, b: 53 }); b.key(57, 7, 1); b.beads(42, 8, 5, 2.4);
+  // Left, at the bottom: Bop's crawl.
+  b.door(24, 0, 6, 1); b.L.ents.push({ k: 'check', x: 27, y: 0 }); b.box(11, 1.02, 10, 4.98); b.beads(12, 0.5, 5, 1.8); b.key(8, 0, 2);
+  // Left, one floor up: Thud's wall and two wisps.
+  b.L.ents.push({ k: 'check', x: 27, y: 7 }); b.door(24, 7, 6, 2); b.add('wisp', 20.6, 7.2, { per: 3 }).add('wisp', 12.6, 7.2, { per: 3, ph: 0.5 }); b.cracked(16.4, 7, 1.4, 4); b.key(8, 7, 3);
+  // Right, at the top: the way out. The other rooms only hold eyes.
+  b.L.ents.push({ k: 'check', x: 39.4, y: 14 }); b.door(42, 14, 9, 3); b.beads(45, 15, 4, 1.6);
+  b.add('penguin', 48, 0, { a: 43, b: 54 }); b.shelf(54, 2.6, 3); b.eye(55.5, 4.4, 0); b.beads(42, 1, 4, 2); b.add('urchin', 18, 14, { a: 13, b: 23, h: 1 }); b.eye(9, 14.8, 1); b.beads(14, 15, 4, 2); b.shelf(18.6, 9.6, 2.6); b.eye(19.9, 11.6, 2);
+  return b.finish(54, 14);
+}
