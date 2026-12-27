@@ -3,7 +3,7 @@ import '@fontsource/karla/600.css';
 import '@fontsource/karla/800.css';
 import './style.css';
 import * as THREE from 'three';
-import { BOSSES, DT, HP, N, S, PEPPER, Sim, SPRINGS, type Input, type State } from './sim/sim.ts';
+import { BOSSES, DT, HP, N, S, PEPPER, Sim, SPRINGS, type Ent, type Input, type State } from './sim/sim.ts';
 import { LEVELS } from './sim/levels.ts';
 import { chores, HATS } from './render/models.ts';
 import { AtlasView } from './render/atlas.ts';
@@ -195,7 +195,7 @@ function start(i: number) {
   fade(() => { level = i; load(i); stage.hideMenu(); mode = 'play'; acc = 0; slow = 0; rk = rf = 0; hud(); toastMsg(`${i + 1}. ${LEVELS[i].name}`); snd.tension(false); snd.play(LEVELS[i].world); });
 }
 function hud() {
-  ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i><i class="sh"></i></span><span class="bead d" id="bd">0</span><span id="ey"></span><span class="pw" data-p="springs" hidden></span><span class="pw" data-p="pepper" style="--c:var(--orange)" hidden></span><kbd id="fk" hidden>F</kbd></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="f" style="right:64px;bottom:108px" hidden>●</button><button data-t="j" style="right:20px">▲</button></div>`;
+  ui.innerHTML = `<div class="hud"><div class="tl"><span class="hp"><i></i><i></i><i></i><i class="sh"></i></span><span class="bead d" id="bd">0</span><span id="ey"></span><span class="pw" data-p="springs" hidden></span><span class="pw" data-p="pepper" style="--c:var(--orange)" hidden></span><kbd id="fk" hidden>F</kbd></div><div class="tr"><span class="d" id="tm">0:00</span><button class="b" id="ps" style="font-size:.95rem">Pause</button></div><div class="who">${NAMES.map((n, i) => `<button data-w="${i}" style="--c:${COLORS[i]}">${i + 1}<br>${n}</button>`).join('')}</div><div class="boss" hidden><span class="d"></span><div></div></div><div class="sense" hidden><i></i><b></b></div><div class="hint" style="opacity:0"></div></div><div class="touch"><button data-t="l" style="left:20px">◀</button><button data-t="r" style="left:108px">▶</button><button data-t="d" style="right:108px">▼</button><button data-t="f" style="right:64px;bottom:108px" hidden>●</button><button data-t="j" style="right:20px">▲</button></div>`;
   on('#ps', pause); ui.querySelectorAll<HTMLElement>('.who button').forEach((b) => b.addEventListener('pointerdown', () => (pick = Number(b.dataset.w))));
   ui.querySelectorAll<HTMLElement>('.touch button').forEach((b) => { const k = b.dataset.t as keyof typeof touch; b.addEventListener('pointerdown', (e) => { touch[k] = true; b.setPointerCapture(e.pointerId); }); for (const n of ['pointerup', 'pointercancel']) b.addEventListener(n, () => (touch[k] = false)); });
   shown = {}; (document.activeElement as HTMLElement)?.blur();
@@ -205,12 +205,20 @@ let shown: Record<string, unknown> = {}; const put = (k: string, v: unknown, f: 
 function timer(k: string, left: number, full: number) { put(k, Math.ceil(left * 10), () => { const e = ui.querySelector<HTMLElement>(`[data-p=${k}]`)!; e.hidden = left <= 0; e.style.setProperty('--u', String(left / full)); e.classList.toggle('last', left < 3); e.textContent = String(Math.ceil(left)); }); }
 function hudFrame() {
   const p = st.p, L = sim.L;
-  put('hp', p.hp, () => ui.querySelectorAll('.hp i:not(.sh)').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('sh', p.shield, () => ui.querySelector('.hp .sh')!.classList.toggle('on', !!p.shield)); timer('springs', p.springs, SPRINGS); timer('pepper', p.pepper, PEPPER); put('fk', p.pepper > 0, () => { $('#fk').hidden = p.pepper <= 0; ui.querySelector<HTMLElement>('[data-t=f]')!.hidden = p.pepper <= 0; }); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => ($('#ey').innerHTML = eyes(st.eyes))); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
+  put('hp', p.hp, () => ui.querySelectorAll('.hp i:not(.sh)').forEach((e, i) => e.classList.toggle('off', i >= p.hp))); put('sh', p.shield, () => ui.querySelector('.hp .sh')!.classList.toggle('on', !!p.shield)); timer('springs', p.springs, SPRINGS); timer('pepper', p.pepper, PEPPER); put('fk', p.pepper > 0, () => { $('#fk').hidden = p.pepper <= 0; ui.querySelector<HTMLElement>('[data-t=f]')!.hidden = p.pepper <= 0; }); put('bd', st.beads, () => ($('#bd').textContent = String(st.beads))); put('ey', st.eyes, () => { $('#ey').innerHTML = eyes(st.eyes); delete shown.near; }); const t = mmss(st.t); put('tm', t, () => ($('#tm').textContent = t));
   put('who', p.hero * 10 + st.heroes, () => ui.querySelectorAll<HTMLElement>('.who button').forEach((b, i) => { b.hidden = !(st.heroes & (1 << i)); b.classList.toggle('on', i === p.hero); }));
   let h = '', near = 4.2; for (const d of L.ents) if (d.k === 'hint' && Math.abs(d.x - p.x) < near && Math.abs(d.y - p.y) < 5) { h = d.text!; near = Math.abs(d.x - p.x); }
   put('hint', h, () => { const e = ui.querySelector<HTMLElement>('.hint')!; if (h) e.innerHTML = HINTS[h === 'later' && st.heroes & 4 ? 'thud' : h]; e.style.opacity = h ? '1' : '0'; });
   const bi = L.ents.findIndex((d) => d.k in BOSSES), bs = bi >= 0 ? st.e[bi * N + S] : 0, bh = bs > 0 && bs !== 5 ? st.e[bi * N + HP] : -1;
   put('boss', bh, () => { const e = ui.querySelector<HTMLElement>('.boss')!; e.hidden = bh < 0; if (bh >= 0) { const m = BOSSES[L.ents[bi].k]!.hp; e.innerHTML = `<span class="d">${L.name}</span><div>${Array.from({ length: m }, (_, i) => `<i class="${i < bh ? '' : 'off'}"></i>`).join('')}</div>`; } snd.tension(bh >= 0); });
+}
+/** An eye never found before is close: its place in the corner wiggles, and if it is out of view a small eye at the edge looks its way. */
+function sense() {
+  const p = st.p, had = save.done[level]?.eyes ?? 0, el = ui.querySelector<HTMLElement>('.sense')!; let best: Ent | null = null, bd = 13;
+  if (!st.done) for (const d of sim.L.ents) if (d.k === 'eye' && !((st.eyes | had) & (1 << d.id!))) { const q = Math.hypot(d.x - p.x, (d.y - p.y) * 1.1); if (q < bd) { bd = q; best = d; } }
+  const id = best ? best.id! : -1; put('near', id, () => ui.querySelectorAll('#ey i').forEach((e, i) => e.classList.toggle('near', i === id)));
+  const [sx, sy] = best ? stage.toScreen(best.x, best.y) : [0.5, 0.5], out = !!best && (sx < 0.02 || sx > 0.98 || sy < 0.03 || sy > 0.97); put('sense', out, () => (el.hidden = !out));
+  if (out) { const x = Math.min(0.94, Math.max(0.06, sx)), y = Math.min(0.8, Math.max(0.16, sy)); el.style.left = `${x * 100}%`; el.style.top = `${y * 100}%`; el.style.setProperty('--a', `${Math.atan2((sy - y) * innerHeight, (sx - x) * innerWidth)}rad`); }
 }
 function toastMsg(t: string) { ui.querySelector('.toast')?.remove(); const d = document.createElement('div'); d.className = 'toast d hud'; d.style.inset = '17% 0 auto'; d.textContent = t; ui.append(d); setTimeout(() => d.remove(), 2200); }
 function pause() { if (mode !== 'play') return; mode = 'pause'; snd.pauseAudio(true); sheet(`<div class="panel s"><h2>Paused</h2><div class="row"><button class="b big" id="re" data-f>Keep going</button></div><div class="row"><button class="b" id="cp">Last flag</button><button class="b" id="ag">Restart</button><button class="b" id="qt">Quit</button></div></div>`); on('#re', resume); on('#cp', () => { resume(); sim.respawn(st); }); on('#ag', () => { resume(); start(level); }); on('#qt', () => { resume(); fade(() => openMap({ at: level })); }); }
@@ -246,7 +254,7 @@ function frame(now: number) {
   requestAnimationFrame(frame); const dt = Math.min(0.1, Math.max(0.001, (now - clock) / 1000)); clock = now; readPad();
   if (mode === 'play' || mode === 'end') {
     if (slow > 0) slow -= dt; else if (!manual) { acc = Math.min(acc + dt, 0.1); while (acc >= DT) { acc -= DT; step(); } }
-    if (mode === 'play') { hudFrame(); if (st.done > (inp.jump && st.done > 1.2 && !route ? 1.2 : 3.4)) finish(); }
+    if (mode === 'play') { hudFrame(); sense(); if (st.done > (inp.jump && st.done > 1.2 && !route ? 1.2 : 3.4)) finish(); }
     stage.frame(st, prev, manual ? 1 : acc / DT, dt);
   } else if (mode === 'atlas') atlasFrame(dt);
   else if (mode === 'map') map!.frame(dt, innerWidth / innerHeight);

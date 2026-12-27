@@ -46,3 +46,8 @@ h1,h2,.d { font-family:'Bowlby One',Impact,sans-serif; font-weight:400; line-hei
 @media (max-width:820px) { .panel { padding:1.2rem; } .hats { grid-template-columns:repeat(3,1fr); } }
 @media (max-height:560px) { .panel h2 { font-size:1.4rem; margin-bottom:.4rem; } .card { bottom:1vh; padding:.5rem 1rem; } }
 @media (prefers-reduced-motion:reduce) { .toast { animation-duration:1.6s; } .b { transition:none; } }
+.sense { position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; border-radius:50%; background:radial-gradient(circle at 40% 32%,#fff 0 45%,#e8dccb 100%); box-shadow:0 4px 0 rgb(58 33 48/.3); animation:peek .9s steps(8) infinite alternate; } .sense[hidden] { display:none; }
+.sense i { position:absolute; inset:12px; border-radius:50%; background:#2a1a24; transform:rotate(var(--a)) translateX(9px); } .sense b { position:absolute; left:50%; top:50%; margin:-9px 0 0 -7px; border:9px solid transparent; border-left:14px solid #ffd23f; border-right:0; transform:rotate(var(--a)) translateX(37px); }
+.ey i.near { animation:peek .3s steps(4) infinite alternate; background:rgb(255 210 63/.75); }
+@keyframes peek { from { scale:.92; } to { scale:1.12; } }
+@media (prefers-reduced-motion:reduce) { .sense,.ey i.near { animation:none; } }
