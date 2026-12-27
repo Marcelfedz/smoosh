@@ -39,7 +39,7 @@ export class AtlasView {
       this.tiles.push({ p, mat, group: g, lock, pips, bosses, open: 0, shake: 0, pop: 0 });
     });
     const path: THREE.BufferGeometry[] = []; for (let i = 0; i + 1 < n; i++) for (let k = 1; k < 5; k++) { const a = this.tiles[i].p, b = this.tiles[i + 1].p, u = k / 5; path.push(tint(new THREE.SphereGeometry(0.2, 12, 8).scale(1, 0.4, 1), 0xffe9a8).translate(a.x + (b.x - a.x) * u, -0.52, a.z + (b.z - a.z) * u)); } if (path.length) { const m = new THREE.Mesh(mergeGeometries(path)!, clay({ vertexColors: true })); m.castShadow = m.receiveShadow = true; this.scene.add(m); }
-    this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.scale.setScalar(0.92); this.scene.add(g.root); return g; });
+    this.rigs = [0, 1, 2, 3].map((h) => { const g = hero(h); g.root.scale.setScalar(0.92); this.scene.add(g.root); return g; });
   }
   private stand(i: number) { const p = this.tiles[i].p; return new THREE.Vector3(p.x - 0.1, p.y + 0.12, p.z + 0.85); }
   /** closed: a map to keep locked for now, because its opening is about to be shown. */

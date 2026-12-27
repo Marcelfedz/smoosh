@@ -29,7 +29,7 @@ export class Stage {
     this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048); this.sun.shadow.bias = -0.0006; this.sun.shadow.normalBias = 0.035; this.sun.shadow.radius = 5;
     Object.assign(this.sun.shadow.camera, { left: -19, right: 19, top: 13, bottom: -13, near: 1, far: 60 });
     this.scene.add(this.sun, this.sun.target, this.hemi, this.lamp, this.dyn);
-    this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.visible = false; g.root.rotation.order = 'ZYX'; // lean on screen first, then turn: otherwise a hanging body leans away from its arms
+    this.rigs = [0, 1, 2, 3].map((h) => { const g = hero(h); g.root.visible = false; g.root.rotation.order = 'ZYX'; // lean on screen first, then turn: otherwise a hanging body leans away from its arms
       this.scene.add(g.root); g.arm?.forEach((a) => this.scene.add(a)); g.fist?.forEach((a) => this.scene.add(a)); return g; });
     this.scene.add(this.bits.mesh);
   }
@@ -221,10 +221,12 @@ export class Stage {
   }
 
   events(ev: Sim['ev'], s: State) {
-    const C = [0xff7a1f, 0x59c43b, 0x7a4fd0], me = C[s.p.hero], K = this.world.look, dust = [K.top, K.topDark];
+    const C = [0xff7a1f, 0x59c43b, 0x7a4fd0, 0xff5f8f], me = C[s.p.hero], K = this.world.look, dust = [K.top, K.topDark];
     for (const e of ev) switch (e.k) {
       case 'grab': this.sqv += 7; this.burst(e.x, e.y, 5, [0xff4f8b, 0xffd76b], 2.6, 0.07); break;
       case 'hoist': this.sqv += 6; this.burst(e.x, e.y, 4, dust, 2, 0.07); break;
+      case 'stick': this.sqv -= 7; this.burst(e.x, e.y, 5, [0xff5f8f, 0xffb3c7], 2.4, 0.07); break;
+      case 'kick': this.sqv += 8; this.spin = 1; this.burst(e.x - e.v * 0.4, e.y + 0.5, 7, [0xff5f8f, 0xffb3c7, ...dust], 3.4, 0.08); break;
       case 'sling': this.sqv -= 6; break;
       case 'fling': this.sqv += 11; this.shake = Math.max(this.shake, 0.14); this.burst(e.x, e.y + 1.4, 8, [0x59c43b, 0xb9ec7a], 4, 0.09); break;
       case 'jump': case 'djump': this.sqv += 5; if (e.k === 'djump') this.burst(e.x, e.y, s.p.springs > 0 ? 12 : 6, s.p.springs > 0 ? [0xff4f8b, 0xc4d0de] : [me, 0xfff0d8], 3.4, 0.09); else this.burst(e.x, e.y, 3, dust, 2, 0.08); break;
@@ -278,7 +280,7 @@ export class Stage {
     // Finish line: close in on the arch; once the results are up, lift the winners above them.
     if (s.done) { const g = L.ents.find((d) => d.k === 'goal')!; tx = g.x + 0.6; ty = g.y + (this.results ? 0.7 : 2.15); tz = this.results ? 18.4 : 13.2; }
     tz *= Math.max(1, 1.45 / this.aspect);
-    const kx = 1 - Math.exp(-dt * (s.done ? 3.2 : 5)), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide || p.swing >= 0 ? 4 : 1.8));
+    const kx = 1 - Math.exp(-dt * (s.done ? 3.2 : 5)), ky = 1 - Math.exp(-dt * (Math.abs(ty - this.cy) > 3.4 ? 7 : p.on !== -2 || p.glide || p.swing >= 0 || p.wall || p.kicked ? 4 : 1.8));
     this.cx += (tx - this.cx) * kx; this.cy += (ty - this.cy) * ky; this.cz += (tz - this.cz) * (1 - Math.exp(-dt * 2));
     this.shake = Math.max(0, this.shake - dt * 1.6); const sh = this.shake * this.shake * 0.8;
     this.cam.position.set(this.cx + Math.sin(s.t * 71) * sh, this.cy + 2.3 + Math.sin(s.t * 83) * sh, this.cz); this.cam.lookAt(this.cx, this.cy + 0.2, 0); this.focus = this.cz;
@@ -305,7 +307,7 @@ export class Stage {
     const g = this.rigs[p.hero], k = p.hero;
     // A damped spring for squash and stretch.
     this.sqv += (-this.sq * 260 - this.sqv * 17) * dt; this.sq += this.sqv * dt; this.sq = Math.max(-0.6, Math.min(0.45, this.sq));
-    if (!ground && p.swing < 0) this.walk += dt * 5; else this.walk += Math.abs(p.vx) * dt * [2.3, 2.2, 2.0][k];
+    if (!ground && p.swing < 0) this.walk += dt * 5; else this.walk += Math.abs(p.vx) * dt * [2.3, 2.2, 2.0, 2.3][k];
     this.ghost += dt; if (this.blink > 0) this.blink -= dt; else if (r() < dt * 0.35) this.blink = 0.13;
     const wy = s.done ? 0 : p.face * 0.92; this.yaw += (wy - this.yaw) * (1 - Math.exp(-dt * 16));
     this.lean += ((ground ? -p.vx * 0.022 : -p.vx * 0.014) - this.lean) * (1 - Math.exp(-dt * 12));
@@ -332,7 +334,7 @@ export class Stage {
       const a = w + i * Math.PI; f.position.z = run * Math.sin(a) * 0.3; f.position.y = run * Math.max(0, Math.cos(a)) * 0.2; f.rotation.x = run * Math.sin(a + 0.6) * 0.5;
       if (!ground) { f.position.y = p.vy > 0 ? -0.04 + i * 0.12 : 0.05 + i * 0.05; f.position.z = i ? 0.12 : -0.14; f.rotation.x = 0.4; } if (p.swing >= 0 || p.glide) { f.position.y = -0.06; f.position.z = Math.sin(this.ghost * 8 + i * 2) * 0.12; }
     });
-    const by = [0.42, 0.62, 0.42][k], bx = [0.5, 0.42, 0.76][k];
+    const by = [0.42, 0.62, 0.42, 0.62][k], bx = [0.5, 0.42, 0.76, 0.56][k];
     g.hands.forEach((q, i) => {
       const sgn = i ? 1 : -1, a = w + (i ? 0 : Math.PI); q.position.set(sgn * bx, by + idle, 0.1 + run * Math.sin(a) * 0.28);
       if (!ground) q.position.set(sgn * (bx + 0.1), by + (p.vy > 0 ? 0.22 : 0.42), 0.05); if (p.glide) q.position.set(sgn * (bx + 0.35), 1.15 + Math.sin(this.ghost * 14) * 0.05, 0); if (p.pound === 1) q.position.set(sgn * bx * 0.8, by + 0.62, 0.15);
@@ -371,7 +373,7 @@ export class Stage {
       m.position.set(gx + m.userData.x * 0.64, d.y + 4.75 + fall * fall * 5 + Math.sin(k * 3 + i * 0.7) * 0.05 - (1 - q) * 0.4, 0.9); m.scale.set(0.64 / Math.sqrt(q), 0.64 * q, 0.64); m.rotation.z = Math.sin(k * 2.2 + i) * 0.04;
     });
     if (t > 0.95) {
-      const order = [s.p.hero, ...[0, 1, 2].filter((h) => h !== s.p.hero && s.heroes & (1 << h))], at = order.length === 3 ? [0, -1.75, 1.75] : order.length === 2 ? [-0.9, 0.9] : [0], u = Math.min(1, (t - 0.95) / 0.35), out = 1 - (1 - u) ** 3, pop = u < 1 ? out * (1 + Math.sin(u * Math.PI) * 0.35) : 1;
+      const order = [s.p.hero, ...[0, 1, 2, 3].filter((h) => h !== s.p.hero && s.heroes & (1 << h))], at = order.length === 4 ? [-0.8, 0.8, -2.35, 2.35] : order.length === 3 ? [0, -1.75, 1.75] : order.length === 2 ? [-0.9, 0.9] : [0], u = Math.min(1, (t - 0.95) / 0.35), out = 1 - (1 - u) ** 3, pop = u < 1 ? out * (1 + Math.sin(u * Math.PI) * 0.35) : 1;
       order.forEach((h, i) => { const g = this.rigs[h]; g.root.visible = true; const lift = cheer(g, t, i); g.root.position.set(x + (gx + at[i] - x) * out, y + lift * u, 0.35); g.root.scale.setScalar(i ? pop : 1); });
       this.rigs[1].arm!.concat(this.rigs[1].fist!).forEach((q) => (q.visible = false));
     }
@@ -398,7 +400,8 @@ export class Stage {
     this.hang += ((on ? 1 : 0) - this.hang) * (1 - Math.exp(-dt * (on ? 14 : 11))); this.reach = Math.max(0, Math.min(1, this.reach + (on ? dt / 0.07 : -dt / 0.11)));
     if (p.hero !== 1 || p.dead > 0) { this.hang = 0; this.reach = 0; }
     // A thrown Noodle turns one somersault around his middle.
-    const turn = p.hero === 1 && p.ball > 0 && !on ? -p.face * Math.PI * 2 * Math.min(1, (0.75 - p.ball) / 0.5) : 0, a = this.hangA * this.hang + (Math.abs(turn) >= 6.28 ? 0 : turn), h = p.hero === 1 ? H * (0.5 + 0.5 * this.hang) : 0; g.root.rotation.z = a; g.root.position.set(x + Math.sin(a) * h, y + (1 - Math.cos(a)) * h, 0);
+    this.stickA += (p.wall * Math.PI / 2 - this.stickA) * (1 - Math.exp(-dt * 24)); this.spin = p.wall || p.on !== -2 || p.hero !== 3 ? 0 : Math.max(0, this.spin - dt / 0.38);
+    const turn = p.hero === 3 ? this.stickA + (this.spin > 0 ? -p.face * Math.PI * 2 * (1 - this.spin) : 0) : p.hero === 1 && p.ball > 0 && !on ? -p.face * Math.PI * 2 * Math.min(1, (0.75 - p.ball) / 0.5) : 0, a = this.hangA * this.hang + (Math.abs(turn) >= 6.28 && p.hero === 1 ? 0 : turn), h = p.hero === 1 ? H * (0.5 + 0.5 * this.hang) : p.hero === 3 ? HEROES[3].h * 0.5 : 0; g.root.rotation.z = a; g.root.position.set(x + Math.sin(a) * h, y + (1 - Math.cos(a)) * h, 0);
     this.preview(s, on);
     const show = this.reach > 0 && noodle.root.visible; noodle.hands.forEach((q) => (q.visible = !show)); noodle.arm!.forEach((q) => (q.visible = show)); noodle.fist!.forEach((q) => (q.visible = show));
     if (!show) return;
@@ -416,6 +419,7 @@ export class Stage {
     const g = (this.menu = new THREE.Group()), t = mesh(title('SMOOSH'), clay({ vertexColors: true, alive: true, scale: 0.35, bump: 0.8 })); t.position.set(0, 3.55, 0.4); t.scale.setScalar(1.12); t.name = 'title'; g.add(t);
     [0, 1, 2].forEach((h) => { const q = hero(h); q.root.position.set([-1.9, 0, 2][h], 0, 0.3); q.root.scale.setScalar(1.35); q.root.name = `h${h}`; q.root.userData.rig = q; g.add(q.root); }); this.scene.add(g);
   }
+  private stickA = 0; private spin = 0; // Tack: how far he is turned towards the wall, and his cartwheel
   private near = 0; private happy = 0;
   hooray() { this.happy = 1.6; const y = this.sim.groundTop(9); for (const d of [-1, 1]) this.bits.cannon(9 - d * 4, y, 0.4, d, 34, [0xff7a1f, 0x59c43b, 0x7a4fd0, 0xffd23f, 0xff4f8b, 0x59d0ff], y); }
   /** dressing: come closer and drop the title, so the hat can be seen. */

@@ -21,12 +21,14 @@ function hiss(f: number, q: number, len: number, vol: number, at = 0, type: Biqu
 }
 let streak = 0, last = 0;
 export function sfx(k: string, v = 0) {
-  if (!ac) return; const j = 1 + (Math.random() - 0.5) * 0.08, P = [1, 0.8, 0.55];
+  if (!ac) return; const j = 1 + (Math.random() - 0.5) * 0.08, P = [1, 0.8, 0.55, 1.2];
   switch (k) {
     case 'jump': tone(240 * P[v] * j, 560 * P[v] * j, 0.16, 0.4, 'triangle'); hiss(900, 2, 0.06, 0.15); break;
     case 'djump': tone(380 * j, 900 * j, 0.15, 0.38, 'triangle'); break;
     case 'land': if (v > 6) { tone(170 * j, 70, 0.09, Math.min(0.4, v * 0.02)); hiss(500, 1, 0.06, 0.12); } break;
     case 'pound': tone(130, 36, 0.32, 0.9); hiss(300, 0.7, 0.25, 0.5, 0, 'lowpass'); break;
+    case 'stick': tone(520 * j, 300, 0.07, 0.3, 'triangle'); hiss(1800, 4, 0.05, 0.2); break;
+    case 'kick': tone(330 * j, 880 * j, 0.13, 0.4, 'triangle'); hiss(1200, 2, 0.06, 0.2); break;
     case 'windup': tone(200, 420, 0.12, 0.25, 'square'); break;
     case 'morph': tone(300 * P[v], 900 * P[v], 0.09, 0.35, 'sine'); tone(800 * P[v], 330 * P[v], 0.13, 0.35, 'triangle', 0.08); hiss(1400, 3, 0.16, 0.25, 0, 'bandpass', fx, 400); break;
     case 'nope': tone(180, 130, 0.12, 0.25, 'square'); break;

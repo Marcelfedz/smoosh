@@ -41,12 +41,15 @@ export const HEROES = [
   { name: 'Bop', hw: 0.4, h: 0.9, run: 8, acc: 62, jump: 15 },
   { name: 'Noodle', hw: 0.34, h: 1.5, run: 6.8, acc: 48, jump: 17 },
   { name: 'Thud', hw: 0.6, h: 1.15, run: 5.6, acc: 36, jump: 12.6 },
+  { name: 'Tack', hw: 0.4, h: 0.95, run: 7.4, acc: 56, jump: 15 },
 ] as const;
 
+// wall: side Tack is stuck to (-1, 0, 1); kicked: side he left last, no use again until he touches another wall or the floor; stuck: seconds on this wall
 // grip: 1 holding on, 2 asked to go; sling: time into the pull; again: until the same peg can be caught; ball: a thrown Noodle flattens foes
 export interface Player {
   x: number; y: number; vx: number; vy: number; hero: number; face: number; on: number; // on: -2 air, -1 static, >=0 entity
   coy: number; buf: number; dj: number; glide: number; pound: number; swing: number; ang: number; angv: number; cd: number;
+  wall: number; kicked: number; stuck: number;
   hp: number; inv: number; lock: number; dead: number; cp: number; pj: number; pd: number; morph: number; sink: number; fly: number; rope: number; hung: number; last: number; flung: number; grip: number; sling: number; again: number; ball: number; shield: number; springs: number; pepper: number; shot: number; // pepper: seconds left of spitting clay; shot: time until the next one; shield: takes one hit; springs: seconds left of triple jump; flung: keeps the speed of the throw until something ends it; rope: arm length; hung: time on the peg; last: peg just left; fly: thrown by a mushroom, full height whatever the button does
 }
 export interface State { t: number; p: Player; e: Float64Array; got: Uint8Array; gates: number; heroes: number; beads: number; eyes: number; falls: number; done: number }
@@ -112,7 +115,7 @@ export class Sim {
     const mask = heroes ?? L.heroes.reduce((m, h) => m | (1 << h), 0);
     return {
       t: 0, e, got: new Uint8Array(L.ents.length), gates: 0, heroes: mask, beads: 0, eyes: 0, falls: 0, done: 0,
-      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: L.start[0] > L.end / 2 ? -1 : 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, sink: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, grip: 0, sling: 0, again: 0, ball: 0, shield: 0, springs: 0, pepper: 0, shot: 0 },
+      p: { x: L.start[0], y: L.start[1], vx: 0, vy: 0, hero: L.heroes[0], face: L.start[0] > L.end / 2 ? -1 : 1, on: -1, coy: 0, buf: 0, dj: 1, glide: 0, pound: 0, swing: -1, wall: 0, kicked: 0, stuck: 0, ang: 0, angv: 0, cd: 0, hp: 3, inv: 0, lock: 0, dead: 0, cp: -1, pj: 0, pd: 0, morph: 0, sink: 0, fly: 0, rope: 0, hung: 0, last: -1, flung: 0, grip: 0, sling: 0, again: 0, ball: 0, shield: 0, springs: 0, pepper: 0, shot: 0 },
     };
   }
   clone(s: State): State { return { ...s, p: { ...s.p }, e: s.e.slice(), got: this.collect ? s.got.slice() : s.got }; }
@@ -205,7 +208,13 @@ export class Sim {
 
     if (p.swing >= 0) this.swing(s, inp);
     else {
-      const ix = p.lock > 0 ? 0 : clamp(inp.x, -1, 1);
+      let kick = false;
+      if (p.wall) { // Tack on a wall: jump to bounce off, down to let go
+        if (p.hero !== 3 || p.on !== -2) p.wall = 0;
+        else if (downEdge) { p.kicked = p.wall; p.wall = 0; }
+        else if (p.buf > 0) { kick = true; p.vx = -p.wall * 8.2; p.vy = 15.5; p.face = -p.wall; p.kicked = p.wall; p.wall = 0; p.buf = 0; p.lock = 0.16; p.flung = 1; this.emit('kick', p.x, p.y, p.face); }
+      }
+      const ix = p.lock > 0 || p.wall ? 0 : clamp(inp.x, -1, 1);
       if (ix) p.face = Math.sign(ix);
       const ground = p.on !== -2;
       if (p.pound !== 1) {
@@ -217,9 +226,9 @@ export class Sim {
       } else p.vx = toward(p.vx, ix * 2, 60 * DT);
 
       p.coy = ground ? 0.1 : Math.max(0, p.coy - DT);
-      if (ground) { p.ball = 0; p.dj = p.springs > 0 ? 2 : 1; p.last = -1; }
+      if (ground) { p.kicked = 0; p.ball = 0; p.dj = p.springs > 0 ? 2 : 1; p.last = -1; }
       if (p.buf > 0 && p.coy > 0) { p.vy = H.jump; p.on = -2; p.coy = 0; p.buf = 0; this.emit('jump', p.x, p.y, p.hero); }
-      else if (jumpEdge && (p.hero === 0 || p.springs > 0) && p.dj > 0 && !ground && !p.pound) { p.vy = p.springs > 0 ? 14 : 13; p.dj--; p.buf = 0; this.emit('djump', p.x, p.y, 0); }
+      else if (jumpEdge && !kick && !p.wall && (p.hero === 0 || p.springs > 0) && p.dj > 0 && !ground && !p.pound) { p.vy = p.springs > 0 ? 14 : 13; p.dj--; p.buf = 0; this.emit('djump', p.x, p.y, 0); }
 
       if (p.hero === 2 && downEdge && !p.pound) {
         if (ground) { p.vy = 8.5; p.on = -2; p.coy = 0; p.pound = 2; } else { p.pound = 1; p.vy = 2; this.emit('windup', p.x, p.y, 0); }
@@ -230,6 +239,7 @@ export class Sim {
       const rising = p.vy > 0; if (!rising) p.fly = 0;
       p.vy -= (p.pound === 1 ? 130 : rising ? (inp.jump || p.fly || p.pound === 2 || p.lock > 0 ? 42 : 84) : 52) * DT;
       p.vy = Math.max(p.vy, p.pound === 1 ? -28 : -21);
+      if (p.wall) { p.stuck += DT; p.vx = 0; p.vy = p.stuck < 0.7 ? 0 : -1.8; }
       const g0 = p.glide;
       p.glide = p.hero === 1 && !ground && inp.jump && p.vy < 0.5 ? 1 : 0;
       if (p.glide) {
@@ -248,6 +258,10 @@ export class Sim {
       p.x += p.vx * DT * (soft ? 0.6 : 1) + (this.wind(s) + this.belt(p)) * DT;
       this.moveX(s);
       this.moveY(s, py);
+      if (p.hero === 3 && p.on === -2 && p.lock <= 0) { // he sticks when pushed against a wall, or when a bounce carries him to the next one
+        const side = p.wall || (p.vy <= 3 ? (ix && ix !== p.kicked ? ix : -p.kicked) : 0);
+        if (side && this.beside(s, side)) { if (!p.wall) { p.wall = side; p.kicked = 0; p.stuck = 0; p.face = -side; p.flung = 0; p.vx = 0; this.emit('stick', p.x + side * H.hw, p.y + 0.5, side); } } else if (p.wall) { p.kicked = p.wall; p.wall = 0; }
+      } else if (p.wall) p.wall = 0;
       if (p.hero === 1 && p.on === -2 && p.cd <= 0) {
         const hx = p.x, hy = p.y + H.h;
         for (const i of this.active) {
@@ -283,8 +297,16 @@ export class Sim {
     // Needs head room: Bop cannot turn into Noodle inside a tunnel.
     if (this.blocked(s, p.x, p.y + 0.05, h.hw * 0.9, h.h - 0.08)) { this.emit('nope', p.x, p.y, to); return; }
     if (p.swing >= 0) { p.swing = -1; p.cd = 0.4; }
-    p.hero = to; p.morph = 0.28; p.pound = 0; p.glide = 0;
+    p.hero = to; p.wall = 0; p.morph = 0.28; p.pound = 0; p.glide = 0;
     this.emit('morph', p.x, p.y, to);
+  }
+  /** Is there something upright to stick to on that side? */
+  private beside(s: State, side: number): boolean {
+    const p = s.p, H = HEROES[p.hero], x = p.x + side * (H.hw + 0.05), y0 = p.y + 0.3, y1 = p.y + H.h - 0.25;
+    for (const b of this.L.boxes) if (!b.one && x > b.x && x < b.x + b.w && y1 > b.y && y0 < b.y + b.h) return true;
+    for (const i of this.solids) { const r = this.rect(s, i); if (r && !r.one && x > r.x && x < r.x + r.w && y1 > r.y && y0 < r.y + r.h) return true; }
+    for (const g of this.L.grounds) if (x > g.x0 && x < g.x1 && y1 < gy(g, x) - 0.3) return true;
+    return false;
   }
   private blocked(s: State, x: number, y: number, hw: number, h: number): boolean {
     for (const b of this.L.boxes) if (!b.one && x + hw > b.x && x - hw < b.x + b.w && y + h > b.y && y < b.y + b.h) return true;
@@ -460,7 +482,7 @@ export class Sim {
     if (p.hp <= 0) { this.kill(s, 1); return; }
     p.inv = 1.5; p.lock = 0.22; p.vx = (p.x < fromX ? -1 : 1) * 6; p.vy = 9; p.on = -2; p.coy = 0;
   }
-  private kill(s: State, wait: number) { const p = s.p; if (p.hp > 0) p.hp--; p.dead = wait; p.swing = -1; s.falls++; }
+  private kill(s: State, wait: number) { const p = s.p; if (p.hp > 0) p.hp--; p.dead = wait; p.swing = -1; p.wall = 0; s.falls++; }
   respawn(s: State) {
     const p = s.p, L = this.L, out = p.hp <= 0;
     if (out) { p.hp = 3; p.shield = p.springs = p.pepper = 0; }

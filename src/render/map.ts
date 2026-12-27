@@ -55,7 +55,7 @@ export class MapView {
       this.nodes.push({ p, disc, group: g, lock: L, eyes, blanks, open: 0, color, shake: 0, pop: 0 });
       const boss = levels[i].ents.find((e) => e.k in BOSSES); if (boss) { const f = figure(boss.k); f.root.scale.setScalar(0.85); f.root.position.set(p.x + 1.3, p.y, -4.2); this.scene.add(f.root); this.bosses.push({ f, node: i, flat: 0 }); }
     });
-    this.rigs = [0, 1, 2].map((h) => { const g = hero(h); g.root.scale.setScalar(1.25); g.root.visible = false; this.scene.add(g.root); return g; });
+    this.rigs = [0, 1, 2, 3].map((h) => { const g = hero(h); g.root.scale.setScalar(1.25); g.root.visible = false; this.scene.add(g.root); return g; });
   }
 
   dispose() { release(this.scene); }
