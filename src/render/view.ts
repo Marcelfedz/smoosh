@@ -343,6 +343,9 @@ export class Stage {
   }
 
   private air: THREE.InstancedMesh | null = null;
+  /** Where a point of the level falls on the screen, both ways from 0 to 1 when it is in view. */
+  toScreen(x: number, y: number): [number, number] { this.v3.set(x, y, 0).project(this.cam); return [(this.v3.x + 1) / 2, (1 - this.v3.y) / 2]; }
+  private v3 = new THREE.Vector3();
   /** Snow, sparks or dust drifting around the camera; each flake wraps around, so there is always the same amount in view. */
   private weather() {
     const F = this.world.look.fall, n = 70; if (!F) { if (this.air) this.air.visible = false; return; }
