@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Could a person get every hidden eye? Looks for a simple plan from a place where the hero can stand: up to five moves such as
+ * Could a person get every hidden eye? Looks for a simple plan from a place where the hero can stand: up to six moves such as
  * "run right and hold jump for half a second", with one hero. Then repeats the best plans with sloppy timing (every press up to 0.06 s
  * off, starting up to 0.2 units away) and counts how often they work and the hero survives.
- *   node scripts/human.mjs [--levels=0,1] [--secs=30] [--all]     without --all only the hard ones (under 50 of 100)
+ *   node scripts/human.mjs [--levels=0,1] [--secs=30] [--all]     without --all only the hard ones (under 60 of 100)
  */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
@@ -15,7 +15,7 @@ if (isMainThread) {
   const list = args.levels ? String(args.levels).split(',').map(Number) : LEVELS.map((_, i) => i), out = []; let bad = 0;
   const one = async () => { while (list.length) { const l = list.shift(); out.push([l, await new Promise((ok, no) => { const w = new Worker(new URL(import.meta.url), { workerData: { l, secs: Number(args.secs ?? 30) } }); w.on('message', ok); w.on('error', no); })]); } };
   await Promise.all(Array.from({ length: Math.min(6, Math.max(1, availableParallelism() - 2)) }, one));
-  for (const [l, r] of out.sort((a, b) => a[0] - b[0])) for (const q of r) { if (q.rate < 0.5) bad++; if (args.all || q.rate < 0.5) console.log(`level ${String(l + 1).padStart(2)} ${LEVELS[l].name.padEnd(22)} eye ${q.id} at ${q.x.toFixed(1)},${q.y.toFixed(1)}  ${String(Math.round(q.rate * 100)).padStart(3)}%  ${q.how}`); }
+  for (const [l, r] of out.sort((a, b) => a[0] - b[0])) for (const q of r) { if (q.rate < 0.6) bad++; if (args.all || q.rate < 0.6) console.log(`level ${String(l + 1).padStart(2)} ${LEVELS[l].name.padEnd(22)} eye ${q.id} at ${q.x.toFixed(1)},${q.y.toFixed(1)}  ${String(Math.round(q.rate * 100)).padStart(3)}%  ${q.how}`); }
   console.log(bad ? `${bad} eyes are too hard` : 'every eye is within reach'); process.exit(bad ? 1 : 0);
 }
 
@@ -41,10 +41,12 @@ function attempt(c, hero, plan, e, sloppy) {
   if (!got) return false; for (let f = 0; f < 150; f++) { const x = p.on === -2 ? (f < 90 ? Math.sign(p.vx) || 1 : 0) : 0; sim.step(s, { x, jump: hero === 1, down: false, pick: -1 }); if (s.falls > falls) return false; if (p.on !== -2 || p.swing >= 0) return true; } return false;
 }
 const out = eyes.map((e) => {
-  const near = firm.map((c) => [Math.hypot(c.s.p.x - e.x, (c.s.p.y - e.y) * 0.8), c]).filter(([d]) => d < 17).sort((a, b) => a[0] - b[0]).slice(0, 110).map(([, c]) => c), t1 = Date.now(); let best = 0, how = near.length ? 'no plan found' : 'nowhere to stand nearby'; const good = [];
-  while (near.length && Date.now() - t1 < (secs * 750) / 3 && best < 0.75) {
+  // The shelf put there for the eye does not count as a start: getting onto it is part of the job.
+  const own = L.boxes.filter((b) => b.one && e.x > b.x - 1 && e.x < b.x + b.w + 1 && e.y - b.y - b.h > -0.5 && e.y - b.y - b.h < 5 && !L.ents.some((q) => q.k === 'check' && q.x >= b.x && q.x <= b.x + b.w && Math.abs(q.y - b.y - b.h) < 0.6));
+  const near = firm.filter(({ s: { p } }) => !own.some((b) => p.x > b.x - 0.8 && p.x < b.x + b.w + 0.8 && Math.abs(p.y - b.y - b.h) < 0.4)).map((c) => [Math.hypot(c.s.p.x - e.x, (c.s.p.y - e.y) * 0.8), c]).filter(([d]) => d < 17).sort((a, b) => a[0] - b[0]).slice(0, 110).map(([, c]) => c), t1 = Date.now(); let best = 0, how = near.length ? 'no plan found' : 'nowhere to stand nearby'; const good = [];
+  while (near.length && best < 0.75 && Date.now() - t1 < ((secs * 750) / 3) * (best < 0.6 ? 4 : 1) /* a bad mark needs a longer look */) {
     let c, hero, plan; if (good.length && rnd() < 0.35) { const g = good[Math.floor(rnd() * good.length)]; c = g.c; hero = g.hero; plan = g.plan.map(([x, j, n]) => [x, j, Math.max(3, n + Math.floor((rnd() - 0.5) * 14))]); }
-    else { c = near[Math.floor(rnd() * rnd() * near.length)]; hero = Math.floor(rnd() * 3); const dir = Math.sign(e.x - c.s.p.x) || 1; plan = Array.from({ length: 1 + Math.floor(rnd() * 5) }, () => [rnd() < 0.72 ? dir : rnd() < 0.6 ? -dir : 0, rnd() < 0.62, 7 + Math.floor(rnd() * (hero === 1 ? 75 : 42))]); }
+    else { c = near[Math.floor(rnd() * rnd() * near.length)]; hero = Math.floor(rnd() * 3); const dir = Math.sign(e.x - c.s.p.x) || 1; plan = Array.from({ length: 1 + Math.floor(rnd() * 6) }, () => [rnd() < 0.72 ? dir : rnd() < 0.6 ? -dir : 0, rnd() < 0.62, 7 + Math.floor(rnd() * (hero === 1 ? 75 : 42))]); }
     if (!attempt(c, hero, plan, e, false)) continue; let hit = 0; for (let j = 0; j < 24; j++) { if (attempt(c, hero, plan, e, true)) hit++; if (j === 7 && hit < 2) break; } good.push({ c, hero, plan }); if (good.length > 30) good.shift(); if (hit / 24 > best) { best = hit / 24; how = `${['Bop', 'Noodle', 'Thud'][hero]} from ${c.s.p.x.toFixed(0)},${c.s.p.y.toFixed(0)}, ${plan.length} moves`; }
   }
   return { id: e.id, x: e.x, y: e.y, rate: best, how };
