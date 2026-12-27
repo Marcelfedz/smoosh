@@ -28,7 +28,7 @@ if (isMainThread) {
   process.exit(bad ? 1 : 0);
 }
 
-const { l, secs, eyes, ban, nokey } = workerData, L = nokey < 0 ? LEVELS[l] : { ...LEVELS[l], ents: LEVELS[l].ents.map((e) => (e.k === 'key' && e.id === nokey ? { ...e, y: -500 } : e)) },  sim = new Sim(L); sim.collect = false;
+const { l, secs, eyes, ban, nokey } = workerData, L = ban >= 0 && LEVELS[l].ents.some((e) => e.k === 'pick' && e.n === ban) ? { ...LEVELS[l], ents: LEVELS[l].ents.map((e) => (e.k === 'pick' && e.n === ban ? { ...e, y: -500 } : e)) } : nokey < 0 ? LEVELS[l] : { ...LEVELS[l], ents: LEVELS[l].ents.map((e) => (e.k === 'key' && e.id === nokey ? { ...e, y: -500 } : e)) },  sim = new Sim(L); sim.collect = false;
 let seed = 12345 + l; const rnd = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 const bossIdx = L.ents.findIndex((e) => e.k in BOSSES);
 const start = Date.now(), cells = new Map(), keys = [], seenEyes = [0, 0, 0];
@@ -36,7 +36,7 @@ const cellKey = (s) => {
   const p = s.p, b = bossIdx >= 0 ? bossIdx * 8 : -1;
   const boss = b >= 0 && s.e[b + 6] > 0 ? `${s.e[b + 7]},${s.e[b + 6]},${Math.floor(s.t * 2) % 4}` : '';
   let broken = 0; for (const i of sim.solids) if (L.ents[i].k === 'crack' && s.e[i * 8 + 4] === 0) broken++;
-  return `${Math.floor(p.x / 1.2)},${Math.floor(p.y / 1.2)},${p.hero},${p.swing},${s.gates},${s.heroes},${broken},${eyes ? s.eyes : 0},${boss}`;
+  return `${Math.floor(p.x / 1.2)},${Math.floor(p.y / 1.2)},${p.hero},${p.swing},${p.wall},${p.kicked},${s.gates},${s.heroes},${broken},${eyes ? s.eyes : 0},${boss}`;
 };
 const way = L.free ? L.ents.map((e, i) => ({ e, i })).filter(({ e }) => ['check', 'key', 'button', 'goal'].includes(e.k)) : null, met = (s, { e, i }) => (e.k === 'check' ? s.p.cp >= i : e.k === 'goal' ? s.done > 0 : !!(s.gates & (1 << e.id)));
 const score = (s) => { if (way) { let v = 0, next = null; for (const w of way) if (met(s, w)) v += 60; else if (!next) next = w.e; if (next) v -= Math.min(58, Math.hypot(s.p.x - next.x, s.p.y - next.y)); if (eyes) for (let i = 0; i < 3; i++) if (s.eyes & (1 << i)) v += 25; return v; }  let v = s.p.x; if (bossIdx >= 0 && s.e[bossIdx * 8 + 6] > 0) v += (6 - s.e[bossIdx * 8 + 7]) * 40; if (eyes) for (let i = 0; i < 3; i++) if (s.eyes & (1 << i)) v += 25; return v; };
@@ -61,7 +61,7 @@ while (!win && Date.now() - start < secs * 1000) {
   for (let m = 0; m < 9 && !dead && !win; m++) {
     const r = rnd();
     let to = 1; if (way) { const n = way.find((w) => !met(s, w)); to = n ? Math.sign(n.e.x - s.p.x) || 1 : 1; } inp.x = way ? (r < 0.55 ? to : r < 0.86 ? -to : 0) : r < 0.68 ? 1 : r < 0.86 ? -1 : 0; inp.jump = rnd() < 0.55; inp.down = rnd() < 0.1; inp.pick = -1;
-    if (rnd() < 0.12) { const h = Math.floor(rnd() * 3); if (h !== ban && s.heroes & (1 << h)) inp.pick = h; }
+    if (rnd() < 0.12) { const h = Math.floor(rnd() * 4); if (h !== ban && s.heroes & (1 << h)) inp.pick = h; }
     const len = 3 + Math.floor(rnd() * rnd() * 45), falls = s.falls;
     acts.push([inp.x, inp.jump ? 1 : 0, inp.down ? 1 : 0, inp.pick, len]);
     for (let f = 0; f < len; f++) { sim.step(s, inp); if (f === 0) inp.pick = -1; if (s.falls > falls) { dead = true; break; } }

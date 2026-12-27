@@ -14,7 +14,7 @@ import { Stage } from './render/view.ts';
 import * as snd from './audio.ts';
 
 const $ = (s: string) => document.querySelector(s) as HTMLElement, ui = $('#ui'), Q = new URLSearchParams(location.search);
-const COLORS = ['var(--orange)', 'var(--green)', 'var(--violet)'], NAMES = ['Bop', 'Noodle', 'Thud'];
+const COLORS = ['var(--orange)', 'var(--green)', 'var(--violet)', '#ff5f8f'], NAMES = ['Bop', 'Noodle', 'Thud', 'Tack'];
 const HINTS: Record<string, string> = {
   move: '<kbd>A</kbd> <kbd>D</kbd> or the arrows to run', jump: '<kbd>Space</kbd> to jump. Hold it to jump higher', double: 'Bop can jump twice: press <kbd>Space</kbd> again in the air',
   tunnel: 'Bop fits through low gaps. The others do not', mushroom: 'Land on a mushroom to fly', noodle: 'You can be Noodle now. Press <kbd>1</kbd> <kbd>2</kbd> or <kbd>Q</kbd> to change shape',
@@ -33,6 +33,7 @@ const HINTS: Record<string, string> = {
   yeti: 'Jump the snowballs. When it is dizzy, jump on its head', walrus: 'Icicles fall where you stand: keep moving. Get on its back when it is dizzy',
   belt: 'Belts carry you along. Walk against them or let them help', press: 'When the press trembles, it is about to drop. Wait, then run', wheel: 'Hop on a seat and let the wheel lift you', drone: 'Drones drop bolts from above. Keep moving, or jump on them', mouse: 'Wind-up mice dash back and forth. Jump when they run',
   cuckoo: 'Dodge the bird and the hops. When it is dizzy, jump on the roof', robot: 'The big one! It knows every trick. Wait until it is dizzy, then jump on its head',
+  tack: 'Tack sticks to walls! Jump at one, then keep pressing <kbd>Space</kbd> to bounce up between the two', tackwall: 'Two walls side by side: bounce up between them as Tack, <kbd>4</kbd>',
   keys: 'Locked. The key is somewhere else: look around, also behind you', climb: 'The way out is up there', left: 'This time the way is to the left', tide: 'It is rising! Keep climbing', down: 'The way out is down there. Look before you drop',
   later: 'Cracked clay hides an eye. Only Thud can break it, and he joins in level 4: come back later',
   steam: 'Float as Noodle inside the steam and it will lift you', chase: 'Something big is coming. Run!', gulpo: 'Let him hit the wall. Jump on him while he is dizzy', toaster: 'Dodge the toast. When he overheats, land on top', pin: 'Jump the waves. When he gets dizzy, jump on him',
@@ -59,7 +60,7 @@ let mode: 'front' | 'atlas' | 'map' | 'play' | 'pause' | 'end' = 'front', level 
 // ---- input
 const held = new Set<string>(); let pick = -1; const touch = { l: false, r: false, j: false, d: false, f: false };
 const K = { l: ['KeyA', 'ArrowLeft'], r: ['KeyD', 'ArrowRight'], j: ['Space', 'KeyW', 'ArrowUp', 'KeyZ'], d: ['KeyS', 'ArrowDown', 'KeyX'], f: ['KeyF', 'KeyJ', 'KeyC'] }, any = (k: string[]) => k.some((q) => held.has(q));
-const cycle = (d: number) => { if (!st) return; for (let i = 1; i < 3; i++) { const h = (st.p.hero + d * i + 3) % 3; if (st.heroes & (1 << h)) { pick = h; return; } } };
+const cycle = (d: number) => { if (!st) return; for (let i = 1; i < 4; i++) { const h = (st.p.hero + d * i + 4) % 4; if (st.heroes & (1 << h)) { pick = h; return; } } };
 addEventListener('keydown', (e) => {
   snd.wake(); if (['Space', 'ArrowUp', 'ArrowDown'].includes(e.code) && mode === 'play') e.preventDefault(); if (e.repeat) return; held.add(e.code);
   if (e.code === 'Escape' || e.code === 'KeyP') { if (mode === 'play') pause(); else if (mode === 'pause') resume(); }
@@ -67,7 +68,7 @@ addEventListener('keydown', (e) => {
   if (mode === 'atlas') { if (K.l.includes(e.code)) visit(atlas!.at - 1); if (K.r.includes(e.code)) visit(atlas!.at + 1); if (e.code === 'Escape' || e.code === 'KeyM') turn(atlas!.at); }
   if (mode === 'front' && trying >= 0) { const list = [...ui.querySelectorAll<HTMLElement>('.hats button:not([disabled])')], i = list.indexOf(document.activeElement as HTMLElement); if (i >= 0 && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) list[Math.max(0, Math.min(list.length - 1, i + (e.code === 'ArrowRight' ? 1 : -1)))].click(); if (e.code === 'Escape') (ui.querySelector('#no') ?? ui.querySelector('#back') as HTMLElement | null)?.dispatchEvent(new MouseEvent('click')); }
   if (mode !== 'play') return;
-  if (/^Digit[123]$/.test(e.code)) pick = Number(e.code[5]) - 1; if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); cycle(1); } if (e.code === 'KeyQ') cycle(-1);
+  if (/^Digit[1234]$/.test(e.code)) pick = Number(e.code[5]) - 1; if (e.code === 'KeyE' || e.code === 'Tab') { e.preventDefault(); cycle(1); } if (e.code === 'KeyQ') cycle(-1);
 });
 addEventListener('keyup', (e) => held.delete(e.code)); addEventListener('blur', () => { held.clear(); if (mode === 'play' && !Q.has('bot')) pause(); }); addEventListener('pointerdown', () => snd.wake());
 let mx = 0, my = 0; addEventListener('pointermove', (e) => { mx = (e.clientX / innerWidth) * 2 - 1; my = 1 - (e.clientY / innerHeight) * 2; });

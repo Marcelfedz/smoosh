@@ -2,7 +2,7 @@
 import { B, mirror } from './builder.ts';
 import type { Level } from './sim.ts';
 
-const ALL = [0, 1, 2];
+const ALL = [0, 1, 2], FOUR = [0, 1, 2, 3];
 
 /** A house of n storeys, h apart, between x0 and x1. The way up changes side on every floor, starting on the right. Returns the height of each floor. */
 function storeys(b: B, x0: number, x1: number, n: number, h: number, steps = true): number[] {
@@ -105,7 +105,7 @@ export function temple(): Level {
 
 /** Icefall: from the top of the cave to the bottom. */
 export function icefall(): Level {
-  const b = new B('Icefall', 9, ALL, 90); b.g(66); const y = storeys(b, 6, 60, 4, 6.4, false); b.L.start = [12, y[4]]; b.hint(15, y[4], 'down');
+  const b = new B('Icefall', 9, FOUR, 90); b.g(66); const y = storeys(b, 6, 60, 4, 6.4, false); b.L.start = [12, y[4]]; b.hint(15, y[4], 'down');
   b.add('ice', 20, y[4], { w: 30 }); b.add('penguin', 34, y[4], { a: 28, b: 40 }); b.add('wisp', 44, y[4] + 0.2); b.beads(20, y[4] + 1, 7, 2); b.eye(9, y[4] - 2.4, 0); b.shelf(6, y[4] - 3.8, 2.6);
   b.L.ents.push({ k: 'check', x: 57.5, y: y[3] }); b.add('spikes', 53, y[3], { w: 1 }).add('fork', 46, y[3] + 5).add('fork', 40, y[3] + 5).add('fork', 34, y[3] + 5); b.cracked(26, y[3], 1.4, 3); b.beads(28, y[3] + 1, 7, 2); b.add('urchin', 19, y[3], { a: 14, b: 23, h: 1 });
   b.L.ents.push({ k: 'check', x: 9, y: y[2] }); b.box(18, y[2] + 1.02, 9, 4.38); b.beads(19, y[2] + 0.5, 7); b.add('ice', 30, y[2], { w: 20 }); b.add('penguin', 40, y[2], { a: 35, b: 45 }); b.add('burner', 50, y[2], { per: 2.6, on: 1.1 }); b.eye(30, y[2] + 3.6, 1);
@@ -116,7 +116,7 @@ export function icefall(): Level {
 
 /** Toy factory: wheel over wheel. */
 export function wheelhouse(): Level {
-  const b = new B('Wheel Over Wheel', 10, ALL, 100); b.g(48); b.L.start = [5, 0]; b.hint(8, 0, 'climb'); b.box(9.4, 5, 1.6, 42).box(32, 0, 1.6, 41);
+  const b = new B('Wheel Over Wheel', 10, FOUR, 100); b.g(48); b.L.start = [5, 0]; b.hint(8, 0, 'climb'); b.box(9.4, 5, 1.6, 42).box(32, 0, 1.6, 41);
   b.wheel(20, 3.6, 3.2, 4, 9); b.beads(13, 1, 4); b.shelf(27.4, 7.6, 4.6); b.L.ents.push({ k: 'check', x: 30, y: 7.6 }); b.beads(27.8, 8.5, 3);
   b.belt(27.4, 7.6, 0.01, 0); b.L.ents.pop(); b.wheel(19.6, 12.4, 3.4, 4, -8.5); b.add('drone', 20, 18.4, { a: 15, b: 25 }); b.shelf(11, 16.4, 4.4); b.L.ents.push({ k: 'check', x: 12.6, y: 16.4 }); b.eye(12.4, 11.6, 0); b.shelf(11, 10.4, 2.8);
   b.box(18, 18.4, 14, 1); b.box(15.4, 17.2, 2.6, 0.5); b.belt(19, 19.4, 9, -3.4); b.add('press', 23, 19.4, { h: 4 }); b.add('mouse', 29, 19.4, { a: 26, b: 31 }); b.beads(20, 20.4, 5, 1.6); b.box(18, 25, 8, 1); b.L.ents.push({ k: 'check', x: 30.4, y: 19.4 });
@@ -128,7 +128,7 @@ export function wheelhouse(): Level {
 
 /** Foundry: molten metal comes up behind you. */
 export function hotMetal(): Level {
-  const b = new B('Hot Metal', 11, ALL, 75); b.g(48); b.L.start = [5, 0]; b.hint(8, 0, 'tide'); b.box(11.4, 4, 1.6, 52).box(32, 0, 1.6, 50.4); b.add('tide', 0, -3.2, { a: 3, dy: 45, v: 1.35 });
+  const b = new B('Hot Metal', 11, FOUR, 75); b.g(48); b.L.start = [5, 0]; b.hint(8, 0, 'tide'); b.box(11.4, 4, 1.6, 52).box(32, 0, 1.6, 50.4); b.add('tide', 0, -3.2, { a: 3, dy: 45, v: 1.35 });
   b.shelf(15, 2.4, 3.2).shelf(20.4, 4.8, 3.2).shelf(26.6, 7.2, 5.4); b.beads(15.5, 3.3, 3).beads(21, 5.7, 3); b.L.ents.push({ k: 'check', x: 30, y: 7.2 });
   b.mover(21, 8, 2.6, -5, 3.4, 4); b.shelf(13, 13.6, 3.2); b.add('burner', 14, 13.6, { per: 2.4, on: 1 }); b.shelf(18.4, 15.8, 3); b.beads(18.8, 16.7, 3); b.eye(29.6, 13, 0); b.shelf(28, 11.6, 3);
   b.wheel(25.4, 18.8, 2.6, 3, 7); b.shelf(14, 21.6, 5); b.L.ents.push({ k: 'check', x: 15.6, y: 21.6 }); b.shelf(20.6, 20.4, 1.8);
@@ -140,7 +140,7 @@ export function hotMetal(): Level {
 
 /** Foundry: three storeys, two keys and a lot of machinery. */
 export function overtime(): Level {
-  const b = new B('Overtime', 11, ALL, 140); b.g(74); b.L.start = [35, 0]; b.box(4, 0, 1.6, 27).box(68, 0, 1.6, 27);
+  const b = new B('Overtime', 11, FOUR, 140); b.g(74); b.L.start = [35, 0]; b.box(4, 0, 1.6, 27).box(68, 0, 1.6, 27);
   // Ground floor: doors on both sides of the start.
   b.hint(38, 0, 'keys'); b.door(52, 0, 6, 1); b.L.ents.push({ k: 'check', x: 32, y: 0 }); b.belt(12, 0, 14, -3); b.add('press', 24, 0, { h: 4 }).add('press', 16, 0, { h: 4, ph: 0.4 }); b.beads(13, 1, 6, 2.2);
   b.shelf(5.6, 2.4, 3).shelf(8.4, 4.6, 2.6); b.box(11.6, 6, 40, 1).box(57, 6, 5, 1); b.L.ents.push({ k: 'check', x: 14, y: 7 });
@@ -172,7 +172,7 @@ export function highWater(): Level {
 
 /** Ice cave: one tall shaft in the middle, with rooms on both sides that open one another. */
 export function iceHouse(): Level {
-  const b = new B('The Ice House', 9, ALL, 120); b.g(66); b.L.start = [33, 0]; b.walls(6, 60, 0, 28); for (const y of [6, 13]) b.box(6, y, 22, 1).box(38, y, 22, 1);
+  const b = new B('The Ice House', 9, FOUR, 120); b.g(66); b.L.start = [33, 0]; b.walls(6, 60, 0, 28); for (const y of [6, 13]) b.box(6, y, 22, 1).box(38, y, 22, 1);
   b.hint(35, 0, 'keys'); b.add('steam', 33, 0, { w: 3.4, h: 17 }); b.col(33, 3, 9);
   // Right, one floor up: over the ice for the first key.
   b.L.ents.push({ k: 'check', x: 39.4, y: 7 }); b.add('ice', 42, 7, { w: 12 }); b.add('penguin', 48, 7, { a: 44, b: 53 }); b.key(57, 7, 1); b.beads(42, 8, 5, 2.4);

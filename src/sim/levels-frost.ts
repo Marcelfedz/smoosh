@@ -3,14 +3,15 @@ import { icefall, wrongWay, iceHouse } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
-const ALL = [0, 1, 2];
+const ALL = [0, 1, 2, 3];
 
 function first(): Level {
-  const b = new B('First Snow', 8, ALL, 65); let o: At, g: At;
+  const b = new B('First Snow', 8, [0, 1, 2], 80); let o: At, g: At;
   o = b.g(13, 0, 0.8, 0.2, 0); b.beads(5, 1.6, 5); b.hint(10.6, 0.1, 'ice');
   o = b.rink(14); b.beads(o.x + 3, o.y + 0.8, 6, 1.4);
   g = b.gap(5); b.arc('hop', g.x, g.y, 4, 5);
   o = b.g(12, 0, 0.6, 0); b.check(o, 2); b.hint(o.x + 4, o.y, 'penguin'); b.add('penguin', o.x + 9, o.y, { a: o.x + 6, b: o.x + 11 });
+  o = b.g(9); b.add('pick', o.x + 4.5, o.y, { n: 3 }); b.chimney(8.6, 3.2, 'tack');
   o = b.rink(11); b.box(o.x + 5, o.y, 1.6, 1.6); b.beads(o.x + 4.4, o.y + 3, 4);
   g = b.gap(6); b.arc('double', g.x, g.y, 5, 6);
   o = b.g(8); b.check(o, 2); b.hint(o.x + 5, o.y, 'snowball');
@@ -69,6 +70,7 @@ function village(): Level {
   o = b.g(14); b.add('penguin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 8 }).add('penguin', o.x + 11, o.y, { a: o.x + 9, b: o.x + 13 }); b.shelf(o.x + 5, o.y + 4, 3).shelf(o.x + 9.6, o.y + 6.6, 3); b.beads(o.x + 5.5, o.y + 4.9, 3); b.eye(o.x + 11, o.y + 8.6, 0);
   b.pegs(3, 5.2, -1, 0.2);
   o = b.g(13); b.check(o, 2); b.tunnel(o.x + 4, o.y, 7, 5); b.shelf(o.x + 0.6, o.y + 4, 1.8); b.eye(o.x + 8, o.y + 7.4, 1);
+  b.chimney();
   o = b.g(20, 0, 1, 2, 3); b.add('snowball', o.e - 0.4, o.y + 3, { a: o.x - 1, b: o.e - 0.4, per: 1, v: 5.4 }); b.add('penguin', o.x + 11, o.y + 1.6, { a: o.x + 9, b: o.x + 13 });
   o = b.g(12); b.check(o, 2); b.gate(o.e - 1.2, o.y, 10, 1, o.x + 7.6, o.y, true); b.add('fork', o.x + 5, o.y + 6);
   g = b.gap(11, 1); b.fallersAt(g.x + 0.9, g.y - 0.6, 3, 3.3); b.eye(g.x + 5.6, g.y + 5.4, 2);
@@ -118,6 +120,7 @@ function echoes(): Level {
   g = b.gap(20, 1); b.add('peg', g.x + 4.4, g.y + 4.4).add('peg', g.x + 10, g.y + 4.8).add('peg', g.x + 15.6, g.y + 5.2).add('wisp', g.x + 7.2, g.y + 4.4, { per: 3.4 }).add('wisp', g.x + 12.8, g.y + 4.8, { per: 3.4, ph: 0.4 }); b.eye(g.x + 11.6, g.y + 6.1, 1);
   o = b.rink(14); b.check(o, 0.8); b.add('fork', o.x + 5, o.y + 6).add('fork', o.x + 8, o.y + 6).add('fork', o.x + 11, o.y + 6); b.beads(o.x + 3, o.y + 0.9, 6, 1.6);
   o = b.g(13); b.box(o.x + 3, o.y + 1.02, 5, 6); b.beads(o.x + 3.8, o.y + 0.5, 4); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 10.2, o.y, true);
+  o = b.chimney(9.6, 3.8); b.add('wisp', o.x + 7.4, o.y + 5.4, { per: 3 });
   g = b.gap(8, 4); b.add('bounce', g.x + 4, g.y - 1.6, { v: 24 }); b.shelf(g.x + 2.9, g.y - 1.6, 2.2);
   o = b.g(10); b.check(o, 2); b.add('urchin', o.x + 6, o.y, { a: o.x + 4, b: o.x + 9 }); b.add('wisp', o.x + 6.4, o.y + 2.6, { per: 3 });
   g = b.gap(10, -1); b.mover(g.x + 0.8, g.y - 0.4, 2.4, 5, 0, 3.8); b.add('cutter', g.x + 5, g.y + 6, { w: 4, a: 0.9, per: 2.8 }); b.eye(g.x + 5, g.y - 3, 2); b.shelf(g.x + 3.8, g.y - 3.8, 2.4);

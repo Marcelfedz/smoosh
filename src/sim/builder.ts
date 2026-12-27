@@ -68,6 +68,11 @@ export class B {
   quick(w: number) { const g = this.gap(w); this.add('quick', g.x, g.y, { w }); return g; }
   wind(x: number, y: number, w: number, h: number, dx: number, per = 0, on = 0, ph = 0) { return this.add('wind', x, y, per ? { w, h, dx, per, on, ph } : { w, h, dx }); }
   /** A low roof only Bop fits under, with beads inside. */
+  /** Two walls to bounce up between, too high for anyone but Tack. The near one hangs, so you walk in under it. */
+  chimney(h = 8.4, gap = 3.4, hint = 'tackwall') {
+    const o = this.g(gap + 11), l = o.x + 4, r = l + 1.4 + gap; this.check(o, 1.6); this.hint(o.x + 3, o.y, hint); this.box(l, o.y + 2.6, 1.4, h + 0.8).box(r, o.y, 1.6, h);
+    for (let i = 0, y = o.y + 2.4; y < o.y + h; i++, y += 1.7) this.add('bead', i % 2 ? l + 2.1 : r - 0.7, y); return o;
+  }
   tunnel(x: number, y: number, w: number, h = 5) { return this.box(x, y + 1.02, w, h).beads(x + 0.8, y + 0.5, Math.max(1, Math.floor(w - 1))); }
   /** A gap crossed on pegs, evenly spread, each a little higher or lower than the last. */
   pegs(n: number, step = 5.2, dy = 0, rise = 0) { const g = this.gap(4.2 + (n - 1) * step + 4.6, dy); for (let i = 0; i < n; i++) { this.add('peg', g.x + 4.2 + i * step, g.y + 4.3 + i * rise); if (i < n - 1) this.beads(g.x + 5.8 + i * step, g.y + 4.9 + i * rise, 3, 1, 0.5); } return g; }

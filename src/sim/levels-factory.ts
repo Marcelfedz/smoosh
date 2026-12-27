@@ -3,7 +3,7 @@ import { hotMetal, overtime as lateShift, wheelhouse } from './levels-odd.ts';
 import { B, type At } from './builder.ts';
 import type { Level } from './sim.ts';
 
-const ALL = [0, 1, 2];
+const ALL = [0, 1, 2, 3];
 
 function clockin(): Level {
   const b = new B('Clocking In', 10, ALL, 70); let o: At, g: At;
@@ -45,6 +45,7 @@ function stampede(): Level {
   o = b.g(10); b.check(o, 2); b.power(o.x + 4, o.y, 'pepper'); b.add('mouse', o.x + 8, o.y, { a: o.x + 5, b: o.x + 9.4 });
   o = b.g(17); b.belt(o.x + 2, o.y, 13, 4); b.add('press', o.x + 6, o.y, { h: 4 }).add('press', o.x + 12, o.y, { h: 4, ph: 0.35 }); b.add('drone', o.x + 9, o.y + 6.4, { a: o.x + 4, b: o.x + 14 }); b.shelf(o.x + 8, o.y + 3.4, 2); b.eye(o.x + 9, o.y + 5.4, 0);
   b.up(3.2); o = b.g(9); b.check(o, 2); b.gate(o.e - 1.2, o.y, 10, 1, o.x + 5.4, o.y, true);
+  b.chimney(9.6, 3.6);
   o = b.g(14); b.box(o.x + 4, o.y + 1.02, 6, 5); b.beads(o.x + 4.8, o.y + 0.5, 5); b.add('press', o.x + 12.2, o.y, { h: 4 }); b.shelf(o.x + 0.8, o.y + 3.8, 1.8); b.eye(o.x + 7, o.y + 7.6, 1);
   g = b.gap(18, -2); b.add('peg', g.x + 4.4, g.y + 4).add('peg', g.x + 13, g.y + 3); b.wheel(g.x + 8.8, g.y - 2.6, 2.2, 3, 7); b.eye(g.x + 8.8, g.y + 6.4, 2);
   o = b.g(10); b.check(o, 2); b.add('mouse', o.x + 7, o.y, { a: o.x + 4, b: o.x + 9 });

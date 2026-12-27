@@ -66,6 +66,13 @@ export function hero(h: number): Rig {
       { t: 'e', p: [0, 0.86, 0.01], r: [0.33, 0.08, 0.33], c: S, k: 0.02 }, { t: 'c', a: [0.16, 0.82, 0.26], b: [0.24, 0.55, 0.32], r: 0.075, r2: 0.09, c: S, k: 0.04 },
           ], 0.036)))); grin(body, 0.11, 1.12, 0.285);
     eye(0.15, -0.15, 1.42, 0.12, G); eye(0.15, 0.15, 1.42, 0.12, G); foot(0xffc531, 0.9, -0.15); foot(0xffc531, 0.9, 0.15); hand(G, 0.8, -0.42, 0.62); hand(G, 0.8, 0.42, 0.62); hat.position.set(0, 1.44, -0.02);
+  } else if (h === 3) {
+    const R = 0xff5f8f, L = 0xffb3c7, arm = (a: number, l: number) => ({ t: 'c' as const, a: [0, 0.5, 0] as [number, number, number], b: [Math.sin(a) * l, 0.5 + Math.cos(a) * l, 0] as [number, number, number], r: 0.25, r2: 0.11, c: R, k: 0.09 });
+    body.add(mesh(once('tack', () => sculpt([
+      arm(0, 0.56), arm(1.26, 0.52), arm(-1.26, 0.52), arm(2.5, 0.42), arm(-2.5, 0.42), { t: 'e', p: [0, 0.5, 0.05], r: [0.32, 0.31, 0.27], c: R, k: 0.06 }, { t: 'e', p: [0, 0.4, 0.2], r: [0.21, 0.17, 0.14], c: L, k: 0.05 },
+      ...[0, 1.26, -1.26].flatMap((a) => [0.34, 0.47].map((l, i) => ({ t: 'e' as const, p: [Math.sin(a) * l, 0.5 + Math.cos(a) * l, 0.17 - i * 0.05] as [number, number, number], r: 0.05 - i * 0.012, c: L, k: 0.02 }))),
+    ], 0.034)))); grin(body, 0.12, 0.45, 0.33);
+    eye(0.135, -0.13, 0.62, 0.27, R); eye(0.135, 0.13, 0.62, 0.27, R); foot(0x2f9fd8, 0.85, -0.2); foot(0x2f9fd8, 0.85, 0.2); hand(R, 0.75, -0.56, 0.62); hand(R, 0.75, 0.56, 0.62); hat.position.set(0, 1.0, 0);
   } else {
     const V = 0x7a4fd0, D = 0xa98af0, Y = 0xffc531;
     body.add(mesh(once('thud', () => sculpt([
@@ -76,7 +83,7 @@ export function hero(h: number): Rig {
     eye(0.12, -0.19, 0.74, 0.4); eye(0.12, 0.19, 0.74, 0.4); foot(0x4b2c93, 1.35, -0.3); foot(0x4b2c93, 1.35, 0.3); hand(V, 1.7, -0.76, 0.42); hand(V, 1.7, 0.76, 0.42); hat.position.set(0, 1.03, 0);
   }
   body.add(hat);
-  const rig: Rig = { root, body, eyes, feet, hands, hat, height: [0.9, 1.5, 1.15][h] };
+  const rig: Rig = { root, body, eyes, feet, hands, hat, height: [0.9, 1.5, 1.15, 0.95][h] };
   if (h === 1) rig.arm = [0, 1].map(() => { const m = mesh(once('arm', () => tint(new THREE.CylinderGeometry(0.06, 0.075, 1, 10, 3).translate(0, 0.5, 0), 0x59c43b))); m.visible = false; return m; });
   if (h === 1) rig.fist = [0, 1].map(() => { const m = mesh(once('fist', () => sculpt([{ t: 'e', p: [0, 0, 0], r: [0.15, 0.13, 0.13], c: 0x59c43b }, { t: 'c', a: [-0.08, 0.06, 0.08], b: [0.08, 0.06, 0.08], r: 0.05, c: 0x59c43b, k: 0.04 }], 0.03))); m.visible = false; return m; });
   return rig;

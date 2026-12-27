@@ -17,6 +17,7 @@ A claymation platformer for the browser. You are one lump of plasticine that can
 - **Bop** jumps twice and fits through low gaps.
 - **Noodle** jumps high, floats, rides steam and slings itself from pink pegs: hold jump to hang, let go to fly along the dots.
 - **Thud** smashes cracked clay, slams the floor and is heavy enough for the purple buttons.
+- **Tack**, a starfish who joins on the fourth map, sticks to walls and bounces up between two of them.
 
 Fifty levels on five maps: Crumb Valley, Sunbaked Sands, Tangle Jungle, Frostbite Peaks and Cogwheel Works.
 
@@ -69,6 +70,7 @@ There are no image, model or sound files. Figures are sculpted from distance fie
 - `npm test` explores the simulation until it finishes every level. Add `-- --eyes` to collect every hidden eye as well.
 - `node scripts/creatures.mjs` checks enemies, dangers and the later bosses one by one.
 - `node scripts/human.mjs` checks that a person with imperfect timing can get every hidden eye, and `node scripts/solve.mjs --nokey=1` that a level cannot be finished without its key.
+- `node scripts/tack.mjs` checks Tack's rules and that a person with poor timing gets up between two walls.
 - `node scripts/jumps.mjs` plays every level at random and reports any sudden leap across the screen.
 - `node scripts/beads.mjs` takes every bead of every level, `node scripts/flow.mjs` checks that rows of beads follow a real jump.
 - `node scripts/memory.mjs` checks that nothing piles up on the graphics card.
