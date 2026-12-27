@@ -93,7 +93,7 @@ export class MapView {
   walk(from: number, to: number) {
     this.at = to; const dir = Math.sign(to - from), stops: THREE.Vector3[] = []; if (!dir) { this.on('ready', to); return; }
     for (let i = from; i !== to; i += dir) { if (Math.abs(to - from) === 1) for (const u of [0.3, 0.62]) stops.push(this.stone(Math.min(i, i + dir), dir > 0 ? u : 1 - u, new THREE.Vector3()).add(new THREE.Vector3(0, 0.14, 0))); stops.push(this.stand(i + dir)); }
-    this.hopAll(stops, () => { this.nodes[to].pop = 0.6; this.on('land', to); this.on('ready', to); }, Math.abs(to - from) === 1 ? 0.34 : 0.26);
+    this.hopAll(stops, () => { this.nodes[to].pop = 0.6; this.on('land', to); this.on('ready', to); }, Math.abs(to - from) === 1 ? 0.34 : Math.min(0.26, 0.9 / stops.length)); // far away or not, about a second
   }
   private hopAll(stops: THREE.Vector3[], done: () => void, len = 0.34) {
     let k = 0; const next = () => { const a = this.pos.clone(), b = stops[k++]; this.hop = { a, b, u: 0, len, h: k === stops.length ? 1.5 : 0.95 }; this.after = k < stops.length ? next : done; this.on('hop', this.at); }; next();
