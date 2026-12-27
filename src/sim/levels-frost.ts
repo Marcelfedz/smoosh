@@ -50,7 +50,7 @@ function avalanche(): Level {
   g = b.gap(6.5, -1); b.arc('double', g.x, g.y, 5, 6.5, -1);
   o = b.g(18, 0, -0.6, 0.2); b.add('crack', o.x + 6, o.y - 0.4, { w: 1.4, h: 2 }).add('crack', o.x + 12, o.y - 0.4, { w: 1.4, h: 2.4 });
   g = b.gap(9, 1); b.L.ents[at].b = g.x + 2; b.add('faller', g.x + 3.4, g.y - 0.6, { w: 2.2 });
-  o = b.g(11); b.check(o, 4); b.shelf(o.x + 6, o.y + 4, 2.8); b.eye(o.x + 7.4, o.y + 6.6, 0);
+  o = b.g(11); b.check(o, 4); b.shelf(o.x + 6, o.y + 3.2, 2.8); b.eye(o.x + 7.4, o.y + 5.4, 0);
   b.pegs(2, 5.4, 1); b.add('buzz', b.x - 7, b.y + 6.4);
   o = b.rink(14); b.check(o, 0.8); b.box(o.x + 5, o.y + 1.02, 4.4, 6); b.beads(o.x + 5.8, o.y + 0.5, 3); b.add('wisp', o.x + 11.4, o.y + 0.2);
   g = b.gap(12, 0); b.mover(g.x + 0.8, g.y, 2.4, 0, 4, 4); b.mover(g.x + 4.8, g.y + 4, 2.4, 0, -4, 4); b.mover(g.x + 8.8, g.y, 2.4, 0, 4, 4); b.eye(g.x + 6, g.y + 7.4, 1);

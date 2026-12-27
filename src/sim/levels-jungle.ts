@@ -33,7 +33,7 @@ function crossing(): Level {
   o = b.g(10, 0, 0.7, 0); b.add('snapper', o.x + 6, o.y); b.power(o.x + 2.4, o.y + 0.2, 'pepper');
   b.crocs(3, 4, 4.4, 2.2); b.add('buzz', b.x - 6, b.y + 3.4, { dx: 3 });
   b.up(2.4); o = b.g(9); b.check(o, 2); b.gate(o.e - 1.2, o.y, 10, 1, o.x + 5.4, o.y, true); b.add('frog', o.x + 5, o.y, { a: o.x + 3.6, b: o.x + 7.4 });
-  o = b.g(9, 0, -0.6, 0); b.beads(o.x + 1.5, o.y + 1, 5); b.shelf(o.x + 4, o.y + 4.4, 2.6); b.eye(o.x + 5.3, o.y + 7, 0);
+  o = b.g(9, 0, -0.6, 0); b.beads(o.x + 1.5, o.y + 1, 5); b.shelf(o.x + 4, o.y + 3, 2.6); b.eye(o.x + 5.3, o.y + 5, 0);
   g = b.water(20, [6.5, 13], -2); b.add('peg', g.x + 4.4, g.y + 4.2).add('peg', g.x + 10, g.y + 4).add('peg', g.x + 15.6, g.y + 3.6);
   o = b.g(14); b.check(o, 2); b.tunnel(o.x + 4, o.y, 7, 5); b.shelf(o.x + 0.6, o.y + 4, 1.8); b.eye(o.x + 8, o.y + 7.4, 1);
   b.crocs(2, 3.6, 3.8); o = b.g(4); b.add('frog', o.x + 2, o.y, { a: o.x + 0.6, b: o.x + 3.4 }); b.crocs(3, 3.6, 3.8);
@@ -99,14 +99,14 @@ function garden(): Level {
   o = b.g(19); b.add('snapper', o.x + 5, o.y).add('snapper', o.x + 12.4, o.y); b.shelf(o.x + 7.6, o.y + 2.8, 2.6); b.beads(o.x + 8, o.y + 3.7, 3);
   g = b.water(10, [2.6, 7.4]); b.shelf(g.x + 4, g.y + 0.2, 2); 
   o = b.g(9); b.check(o, 2); b.power(o.x + 3.6, o.y, 'pepper'); b.add('snapper', o.x + 7.4, o.y);
-  o = b.g(12); b.add('snapper', o.x + 3.6, o.y).add('snapper', o.x + 7, o.y).add('snapper', o.x + 10.4, o.y); b.shelf(o.x + 5, o.y + 5, 3); b.eye(o.x + 6.5, o.y + 7.6, 0);
+  o = b.g(12); b.add('snapper', o.x + 3.6, o.y).add('snapper', o.x + 7, o.y).add('snapper', o.x + 10.4, o.y); b.shelf(o.x + 5, o.y + 3.4, 3); b.eye(o.x + 6.5, o.y + 5.2, 0);
   g = b.gap(12, 2); b.mover(g.x + 0.8, g.y - 0.4, 2.4, 3.4, 1.4, 4); b.mover(g.x + 8.8, g.y + 1, 2.4, -2.6, 0.4, 4); b.beads(g.x + 5, g.y + 3, 3);
   o = b.g(13); b.check(o, 2); b.box(o.x + 4, o.y + 1.02, 5, 6); b.beads(o.x + 4.8, o.y + 0.5, 4); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 10.6, o.y, true);
   b.pegs(2, 5.6); b.add('snapper', b.x - 1.2, b.y - 1, { h: 1 }); 
-  o = b.g(9); b.check(o, 2); b.shelf(o.x + 4, o.y + 3.6, 2.4); b.add('monkey', o.x + 5.2, o.y + 3.6, { h: 1 }); b.eye(o.x + 5.2, o.y + 7, 1);
+  o = b.g(9); b.check(o, 2); b.shelf(o.x + 2.6, o.y + 3, 4.8); b.add('monkey', o.x + 6.4, o.y + 3, { h: 1 }); b.eye(o.x + 3.6, o.y + 5, 1);
   b.crocs(4, 3.5, 4); b.add('piranha', b.x - 5, b.y - 1.8, { dy: 5, per: 2.8 });
   o = b.g(10, 0, 0.5, 0); b.check(o, 2); b.cracked(o.x + 6, o.y, 1.4, 7);
-  g = b.gap(8, 1); b.arc('double', g.x, g.y, 5, 8, 1); b.eye(g.x + 4, g.y + 7.4, 2); b.shelf(g.x + 3, g.y + 3.8, 2);
+  g = b.gap(8, 1); b.arc('double', g.x, g.y, 5, 8, 1); b.eye(g.x + 4, g.y + 5, 2); b.shelf(g.x + 2.8, g.y + 2.6, 2.4);
   b.g(18);
   return b.done();
 }
@@ -120,11 +120,11 @@ function moonlit(): Level {
   o = b.g(9); b.check(o, 2); b.cracked(o.x + 5, o.y, 1.4, 7);
   b.wind(b.x - 1, b.y - 4, 22, 14, 4.6); g = b.gap(20, -2); b.arc('float', g.x, g.y, 9, 20, -2, 4.6); b.add('moth', g.x + 12, g.y + 5.5); b.shelf(g.x + 9, g.y - 4, 2.4); b.eye(g.x + 10.2, g.y - 3.2, 0);
   o = b.g(14); b.check(o, 2); b.tunnel(o.x + 4, o.y, 5, 7); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 11, o.y, true);
-  g = b.water(13, [3, 10]); b.mover(g.x + 0.6, g.y, 2.2, 4, 1, 3.8); b.mover(g.x + 10.2, g.y, 2.2, -4, 1, 3.8); b.eye(g.x + 6.5, g.y + 6.4, 1);
+  g = b.water(13, [3, 10]); b.mover(g.x + 0.6, g.y, 2.2, 4, 1, 3.8); b.mover(g.x + 10.2, g.y, 2.2, -4, 1, 3.8); b.eye(g.x + 6.5, g.y + 5, 1);
   o = b.g(11); b.check(o, 2); b.shelf(o.x + 4, o.y + 3.4, 2.4); b.add('monkey', o.x + 5.2, o.y + 3.4, { h: 1 }); b.add('urchin', o.x + 8, o.y, { a: o.x + 6.4, b: o.x + 10 });
   g = b.gap(8, 4); b.add('bounce', g.x + 4, g.y - 1.6, { v: 24 }); b.shelf(g.x + 2.9, g.y - 1.6, 2.2); b.beads(g.x + 4, g.y + 3, 1);
   o = b.g(9); b.check(o, 2); b.power(o.x + 4, o.y, 'shield'); 
-  b.fallers(3, 1.8, 3.2, [0, 0.8]); b.eye(b.x - 5.2, b.y + 6.4, 2);
+  b.fallers(3, 1.8, 3.2, [0, 0.8]); b.eye(b.x - 5.2, b.y + 5, 2);
   b.g(18);
   return b.done();
 }

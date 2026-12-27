@@ -127,7 +127,7 @@ function toaster(): Level {
   o = b.g(10); b.box(o.x + 4, o.y + 1.02, 5.8, 7); b.beads(o.x + 4.6, o.y + 0.5, 5); 
   o = b.g(9); b.cracked(o.x + 4, o.y, 1.4, 4); b.add('urchin', o.x + 7, o.y, { a: o.x + 6, b: o.x + 8.6 });
   g = b.gap(9, -3); b.add('steam', g.x + 4.5, g.y - 4, { w: 3, h: 11 }); b.eye(g.x + 4.5, g.y + 8, 0);
-  o = b.g(14); b.check(o, 2); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 8, o.y - 2.9 + 2.9, true); b.add('fork', o.x + 6, o.y + 6).add('fork', o.x + 10, o.y + 6); b.shelf(o.x + 3, o.y + 4, 2.4); b.eye(o.x + 4.2, o.y + 7.6, 1);
+  o = b.g(14); b.check(o, 2); b.gate(o.e - 1.2, o.y, 11, 1, o.x + 8, o.y - 2.9 + 2.9, true); b.add('fork', o.x + 6, o.y + 6).add('fork', o.x + 10, o.y + 6); b.shelf(o.x + 3, o.y + 3.2, 2.4); b.eye(o.x + 4.2, o.y + 5.4, 1);
   g = b.gap(14, 0); b.add('peg', g.x + 4, g.y + 4.4).add('cutter', g.x + 7, g.y + 8, { w: 4, a: 0.9, per: 2.8 }).add('peg', g.x + 10, g.y + 4.4); b.eye(g.x + 7, g.y - 1.2, 2); b.shelf(g.x + 6, g.y - 2, 2);
   o = b.g(8); b.beads(o.x + 2, o.y + 1, 5);
   o = b.g(27); b.check(o, 0.5); b.hint(o.x + 2, o.y, 'toaster'); b.power(o.x + 5, o.y, 'shield', 25);
